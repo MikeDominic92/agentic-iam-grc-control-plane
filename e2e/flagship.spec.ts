@@ -378,7 +378,7 @@ test('Audit & Lab popover opens the 90s guided tour and the eval status drawer',
   const tour = page.getByTestId('tour-dialog');
   await expect(tour).toBeVisible();
   await expect(tour.locator('[data-testid^="tour-beat-"]')).toHaveCount(4);
-  await tour.getByRole('button', { name: 'Open Connector Debugger' }).click();
+  await tour.getByRole('button', { name: 'Open App Connections' }).click();
   await expect(tour).toBeHidden();
   await expect(page.getByTestId('view-connectors')).toBeVisible();
 

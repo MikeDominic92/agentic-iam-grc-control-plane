@@ -8,6 +8,7 @@ import { RiskGauge } from '../components/RiskGauge';
 import { PolicyDiff } from '../components/PolicyDiff';
 import { decisionLabel, fmtTime, short, verdictLabel, verdictTone } from '../lib/format';
 import { citationsFor, type DiffInput } from '../lib/policy';
+import { plainScope } from '../lib/plain';
 
 const SYSTEMS: SourceSystem[] = ['Okta', 'Entra ID', 'AWS IAM', 'Drata'];
 
@@ -257,7 +258,9 @@ export function JitDeskView() {
   return (
     <div className="stack" data-testid="view-jit">
       <header className="view-head">
-        <h1 className="view-title">JIT Approval Desk</h1>
+        <h1 className="view-title">
+          Safe Access Requests <span className="view-tech">JIT approval desk</span>
+        </h1>
         <p className="view-lede">
           Every request passes the deterministic wildcard, SoD, duration, termination, and tenant checks before a named human may approve it for 4 hours or less.
         </p>
@@ -310,6 +313,11 @@ export function JitDeskView() {
                   <p className="card-sub">
                     {selected.requester_name} requests <span className="mono">{selected.scope}</span> on {selected.system}
                   </p>
+                  {plainScope(selected.scope) && (
+                    <p className="plain-scope" data-testid="gate-plain-scope">
+                      {plainScope(selected.scope)}
+                    </p>
+                  )}
                 </div>
                 <Tag tone={verdictTone(selected)} testId="gate-verdict">
                   {verdictLabel(selected)}

@@ -14,15 +14,15 @@ const BEATS: Beat[] = [
     time: '0:00 to 0:20',
     title: 'Load the scenario and read the entitlement graph',
     body: 'Pick a scenario profile. The ribbon counts 25 identities (18 humans, 7 AI agents) across 60 Okta, Entra ID, AWS IAM, and Drata grants, with wildcard, standing admin, and terminated drift called out.',
-    jumps: [{ label: 'Open Entitlement Graph', tab: 'entitlements' }],
+    jumps: [{ label: 'Open Access Risk Map', tab: 'entitlements' }],
   },
   {
     time: '0:20 to 0:45',
     title: 'Block an AI agent wildcard and diagnose a broken sync',
     body: 'Evaluate an AI agent request for *:* and watch the deterministic governor block it before a human ever sees it. Then click a failing Okta or Drata payload to isolate the fault and its remediation checklist.',
     jumps: [
-      { label: 'Open JIT Approval Desk', tab: 'jit' },
-      { label: 'Open Connector Debugger', tab: 'connectors' },
+      { label: 'Open Safe Access Requests', tab: 'jit' },
+      { label: 'Open App Connections', tab: 'connectors' },
     ],
   },
   {
@@ -31,7 +31,7 @@ const BEATS: Beat[] = [
     body: 'Approve a clean least privilege request at the human gate. A SHA-256 receipt is appended and a revocation timer starts. Export the signed SOC 2 and ISO 42001 evidence pack with its bundle hash.',
     jumps: [
       { label: 'Approve at Human Gate', tab: 'jit' },
-      { label: 'Open Crosswalk & Evidence', tab: 'crosswalk' },
+      { label: 'Open Audit Proof', tab: 'crosswalk' },
     ],
   },
   {
@@ -39,7 +39,7 @@ const BEATS: Beat[] = [
     title: 'Show the architecture and the 60/60 eval proof',
     body: 'Walk the eight stage control plane, then open the eval drawer: 60 of 60 golden cases pass, wildcard leak rate is 0.00%, and the receipt chain verifies end to end.',
     jumps: [
-      { label: 'Open Architecture & Proof', tab: 'architecture' },
+      { label: 'Open How It Works', tab: 'architecture' },
       { label: 'Open Eval Status', evals: true },
     ],
   },

@@ -232,3 +232,67 @@ test('frontend source carries zero raw hex colors', () => {
   );
   expect(hits).toEqual([]);
 });
+
+/* ------------------------------------------------------------------ */
+/* At a glance: plain-English role-fit strip                            */
+/* ------------------------------------------------------------------ */
+const GLANCE_CASES = [
+  { profile: 'conductorone-agentic-iga', action: 'See Unsafe Admin Blocked', tab: 'jit' },
+  { profile: 'exegy-drata-compliance', action: 'See Broken Sync Fixed', tab: 'connectors' },
+  { profile: 'mozilla-grc-control-plane', action: 'See Missing Proof Flagged', tab: 'crosswalk' },
+  { profile: 'principal-ccm-controls', action: 'See Former Employee Caught', tab: 'entitlements' },
+  { profile: 'tines-grc-automation', action: 'See Stale Proof Blocked', tab: 'crosswalk' },
+] as const;
+
+test('plain tab labels read clearly for non-technical visitors', async ({ page }) => {
+  await openApp(page);
+  await expect(page.getByRole('tab')).toHaveText([
+    '01Access Risk Map',
+    '02Safe Access Requests',
+    '03App Connections',
+    '04Audit Proof',
+    '05How It Works',
+  ]);
+});
+
+for (const c of GLANCE_CASES) {
+  test(`at a glance strip runs the ${c.profile} signature moment`, async ({ page }) => {
+    const errors = trackErrors(page);
+    await openApp(page, { profile: c.profile, tab: 'architecture' });
+    const strip = page.getByTestId('at-a-glance');
+    await expect(strip.getByTestId('glance-solves')).not.toBeEmpty();
+    await expect(strip.getByTestId('glance-proof').locator('li')).toHaveCount(3);
+    for (const li of await strip.getByTestId('glance-proof').locator('li').allTextContents()) {
+      const words = li.trim().split(/\s+/).length;
+      expect(words, li).toBeGreaterThanOrEqual(5);
+      expect(words, li).toBeLessThanOrEqual(10);
+      expect(li).not.toMatch(/cleo|zendesk|stainless/i);
+    }
+    await expect(strip.getByTestId('glance-takeaway')).toBeEmpty();
+    await strip.getByTestId('glance-action').click();
+    await expect(strip.getByTestId('glance-action')).toHaveText(c.action);
+    await expect(page.getByTestId(`tab-${c.tab}`)).toHaveAttribute('aria-selected', 'true');
+    await expect(strip.getByTestId('glance-takeaway')).toContainText('What just happened:');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('at a glance strip collapses in one click and remembers the choice', async ({ page }) => {
+  await openApp(page);
+  const toggle = page.getByTestId('glance-toggle');
+  await expect(toggle).toHaveText('Hide summary');
+  await toggle.click();
+  await expect(toggle).toHaveText('Show summary');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('glance-action')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('glance-toggle')).toHaveText('Show summary');
+  await page.getByTestId('glance-toggle').click();
+  await expect(page.getByTestId('glance-action')).toBeVisible();
+});
+
+test('wildcard findings carry a plain-English meaning beside the technical scope', async ({ page }) => {
+  await openApp(page, { profile: 'conductorone-agentic-iga', tab: 'jit' });
+  await page.getByTestId('jit-row-jit-001').click();
+  await expect(page.getByTestId('gate-plain-scope')).toHaveText('Full admin keys to everything (blocked automatically)');
+});

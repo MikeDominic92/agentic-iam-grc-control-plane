@@ -69,7 +69,9 @@ export function ConnectorsView() {
   return (
     <div className="stack" data-testid="view-connectors">
       <header className="view-head">
-        <h1 className="view-title">Connector Debugger</h1>
+        <h1 className="view-title">
+          App Connections <span className="view-tech">Connector debugger</span>
+        </h1>
         <p className="view-lede">
           Fourteen synthetic Okta SCIM, Entra ID, AWS IAM, and Drata sync payloads. Select one to isolate the fault, or paste a payload and run diagnostics.
         </p>

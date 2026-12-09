@@ -44,7 +44,9 @@ export function CrosswalkView() {
   return (
     <div className="stack" data-testid="view-crosswalk">
       <header className="view-head">
-        <h1 className="view-title">Crosswalk & Evidence</h1>
+        <h1 className="view-title">
+          Audit Proof <span className="view-tech">Crosswalk and evidence</span>
+        </h1>
         <p className="view-lede">
           Fifteen NIST 800-53 anchored OSCAL controls mapped across six frameworks, with evidence freshness gating every customer questionnaire claim.
         </p>

@@ -8,6 +8,7 @@ import { Tag } from '../components/Tag';
 import { RiskGauge } from '../components/RiskGauge';
 import { PolicyDiff } from '../components/PolicyDiff';
 import { fmtDate } from '../lib/format';
+import { plainScope } from '../lib/plain';
 import type { DiffInput } from '../lib/policy';
 
 type Principal = 'all' | 'ai' | 'human';
@@ -105,16 +106,18 @@ export function EntitlementsView() {
   const posture: Array<{ key: string; label: string; value: number; note: string; risk?: Risk; tone?: 'block' | 'warn'; testId?: string }> = [
     { key: 'identities', label: 'Identities', value: s.identities, note: `${s.humans} human · ${s.ai_agents} AI agent`, testId: 'kpi-identities' },
     { key: 'entitlements', label: 'Entitlements', value: s.entitlements, note: 'Okta · Entra ID · AWS IAM · Drata', testId: 'kpi-entitlements' },
-    { key: 'wildcard', label: 'Wildcard Grants', value: s.wildcard_grants, note: 'Scopes matching *', risk: 'wildcard', tone: 'block' },
+    { key: 'wildcard', label: 'Wildcard Grants', value: s.wildcard_grants, note: 'Unlimited access keys', risk: 'wildcard', tone: 'block' },
     { key: 'admin', label: 'Standing Admins', value: s.standing_admins, note: 'Admin with no expiry', risk: 'admin', tone: 'warn' },
-    { key: 'terminated', label: 'Terminated Active', value: s.terminated_active, note: 'Leavers holding access', risk: 'terminated', tone: 'block' },
+    { key: 'terminated', label: 'Terminated Active', value: s.terminated_active, note: 'Former staff still with access', risk: 'terminated', tone: 'block' },
     { key: 'drift', label: 'Drift Findings', value: s.drift_findings, note: 'Grants with drift reason', risk: 'drift', tone: 'warn' },
   ];
 
   return (
     <div className="stack" data-testid="view-entitlements">
       <header className="view-head">
-        <h1 className="view-title">Entitlement Graph</h1>
+        <h1 className="view-title">
+          Access Risk Map <span className="view-tech">Entitlement graph</span>
+        </h1>
         <p className="view-lede">{identities.profile.headline}</p>
       </header>
 
@@ -309,6 +312,11 @@ export function EntitlementsView() {
                         {e.is_wildcard && <Tag tone="block">wildcard</Tag>}
                       </div>
                     </div>
+                    {e.is_wildcard && plainScope(e.permission) && (
+                      <p className="plain-scope" data-testid="plain-scope">
+                        {plainScope(e.permission)}
+                      </p>
+                    )}
                     <div className="ent-res mono">{e.resource}</div>
                     <div className="ent-dates mono">
                       granted {fmtDate(e.granted_at)} · {e.expires_at ? `expires ${fmtDate(e.expires_at)}` : 'no expiry'}

@@ -17,6 +17,7 @@ import { TABS, initialTab, initialTheme, readParam, writeParams, type TabId, typ
 import { ShieldEmblem } from './components/ShieldEmblem';
 import { GuidedTourDialog } from './components/GuidedTourDialog';
 import { EvalDrawer } from './components/EvalDrawer';
+import { AtAGlance } from './components/AtAGlance';
 import { EntitlementsView } from './views/EntitlementsView';
 import { JitDeskView } from './views/JitDeskView';
 import { ConnectorsView } from './views/ConnectorsView';
@@ -24,11 +25,11 @@ import { CrosswalkView } from './views/CrosswalkView';
 import { ArchitectureView } from './views/ArchitectureView';
 
 const TAB_META: Record<TabId, { label: string; num: string }> = {
-  entitlements: { label: 'Entitlement Graph', num: '01' },
-  jit: { label: 'JIT Approval Desk', num: '02' },
-  connectors: { label: 'Connector Debugger', num: '03' },
-  crosswalk: { label: 'Crosswalk & Evidence', num: '04' },
-  architecture: { label: 'Architecture', num: '05' },
+  entitlements: { label: 'Access Risk Map', num: '01' },
+  jit: { label: 'Safe Access Requests', num: '02' },
+  connectors: { label: 'App Connections', num: '03' },
+  crosswalk: { label: 'Audit Proof', num: '04' },
+  architecture: { label: 'How It Works', num: '05' },
 };
 
 const DEFAULT_PROFILE = 'conductorone-agentic-iga';
@@ -383,6 +384,7 @@ export function App() {
                   {statusMsg}
                 </p>
               )}
+              {!exportCard && <AtAGlance />}
               {TABS.map((t) => (
                 <Tabs.Panel key={t} value={t} className="tab-panel" tabIndex={-1}>
                   {t === 'entitlements' && <EntitlementsView />}
