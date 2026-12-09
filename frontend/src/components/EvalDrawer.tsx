@@ -25,7 +25,7 @@ export function EvalDrawer({ open, onOpenChange }: { open: boolean; onOpenChange
     <Dialog.Root open={open} onOpenChange={(o) => onOpenChange(o)}>
       <Dialog.Portal>
         <Dialog.Backdrop className="dialog-backdrop" />
-        <Dialog.Popup className="drawer-popup surface-matte" data-testid="eval-drawer">
+        <Dialog.Popup className="drawer-popup glass glass-float" data-testid="eval-drawer">
           <div className="dialog-head">
             <div>
               <Dialog.Title className="dialog-title">Eval Status</Dialog.Title>

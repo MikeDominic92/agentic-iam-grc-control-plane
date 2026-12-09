@@ -238,7 +238,7 @@ export function App() {
             </p>
           </header>
         ) : (
-          <header className="chrome surface-chrome" data-testid="top-chrome">
+          <header className="chrome glass glass-chrome" data-testid="top-chrome">
             <div className="container-x chrome-inner">
               <div className="brand">
                 <ShieldEmblem size={26} />
@@ -281,7 +281,7 @@ export function App() {
                 </Popover.Trigger>
                 <Popover.Portal>
                   <Popover.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={8} className="lab-positioner">
-                    <Popover.Popup className="lab-popup" data-testid="audit-lab">
+                    <Popover.Popup className="lab-popup glass glass-float" data-testid="audit-lab">
                       <Popover.Title className="lab-title">Audit & Lab</Popover.Title>
                       <Popover.Description className="lab-desc">Deterministic demo controls and live proof status.</Popover.Description>
                       <dl className="lab-status tabular-nums" data-testid="lab-status">

@@ -268,9 +268,6 @@ export function ArchitectureView() {
               <ShieldCheck size={13} aria-hidden="true" />
               {chainValid ? 'SHA-256 Chain Verified' : 'Verifying chain'}
             </Tag>
-            <Tag tone="outline" mono>
-              <span className="tabular-nums">seed 20261207</span>
-            </Tag>
           </div>
         </div>
         {!exportCard && (

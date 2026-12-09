@@ -169,7 +169,7 @@ export function AtAGlance() {
           <div className="glance-cell glance-act">
             <h3 className="glance-label">Watch it work</h3>
             <button type="button" className="btn btn-primary glance-cta" onClick={run} data-testid="glance-action">
-              {g.action}
+              <span>{g.action}</span>
               <ArrowRight size={16} aria-hidden="true" />
             </button>
             <p className="glance-takeaway" role="status" aria-live="polite" data-testid="glance-takeaway">

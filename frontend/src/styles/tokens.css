@@ -5,6 +5,7 @@
  * AegisJIT semantic tokens. Mirrors tokens.json (W3C DTCG) one to one.
  * Cool ash-slate security surface, deep forest-emerald accent, crimson risk.
  * Every color in the app resolves to one of these custom properties.
+ * Glass is chrome, reading stays matte.
  */
 @layer tokens {
   :root,
@@ -15,7 +16,19 @@
     --surface-card: oklch(0.996 0.002 230);
     --surface-inset: oklch(0.945 0.006 230);
     --surface-chrome: oklch(0.996 0.002 230);
+    --surface-popover: oklch(0.998 0.002 230);
     --surface-hover: oklch(0.955 0.006 230);
+    /* Optical glass: chrome only. Reading surfaces stay matte. */
+    --surface-chrome-glass: oklch(0.985 0.004 230 / 0.82);
+    --surface-popover-glass: oklch(0.992 0.003 230 / 0.86);
+    --surface-chrome-solid: oklch(0.992 0.003 230);
+    --glass-edge: oklch(0.42 0.02 225 / 0.14);
+    --glass-rim-hi: oklch(1 0 0 / 0.85);
+    --glass-rim-lo: oklch(0.42 0.03 205 / 0.10);
+    --glass-sheen: oklch(1 0 0 / 0.24);
+    --glass-filter: blur(16px) saturate(175%);
+    /* Top of viewport emerald luminance wash (hue 158, 5%). */
+    --ambient-wash: oklch(0.62 0.12 158 / 0.05);
     /* Ink */
     --ink-primary: oklch(0.175 0.015 240);
     --ink-secondary: oklch(0.395 0.016 240);
@@ -41,10 +54,26 @@
     --status-warn-bg: oklch(0.958 0.042 85);
     --status-block-fg: oklch(0.465 0.175 24);
     --status-block-bg: oklch(0.955 0.022 24);
-    /* Elevation: hairlines only in light mode. Popovers get one soft drop. */
-    --shadow-card: none;
-    --shadow-chrome: 0 1px 0 var(--border-subtle);
-    --shadow-popover: 0 1px 2px oklch(0.175 0.015 240 / 0.08), 0 12px 32px oklch(0.175 0.015 240 / 0.12);
+    /* Elevation: translucent ring + slate tinted ambient shadow + specular top. Never pure black. */
+    --ring-subtle: oklch(0.36 0.025 222 / 0.12);
+    --shadow-tint-sm: oklch(0.34 0.035 205 / 0.10);
+    --shadow-tint-md: oklch(0.34 0.035 205 / 0.09);
+    --shadow-tint-lg: oklch(0.32 0.04 205 / 0.16);
+    --specular-top: oklch(1 0 0 / 0.9);
+    --btn-rim: oklch(1 0 0 / 0.24);
+    --shadow-card:
+      0 0 0 1px var(--ring-subtle),
+      0 1px 2px -1px var(--shadow-tint-sm),
+      0 4px 14px -4px var(--shadow-tint-md),
+      inset 0 1px 0 var(--specular-top);
+    --shadow-control: 0 1px 2px -1px var(--shadow-tint-sm), inset 0 1px 0 var(--specular-top);
+    --shadow-pill: 0 0 0 1px var(--ring-subtle), 0 1px 2px -1px var(--shadow-tint-sm), inset 0 1px 0 var(--specular-top);
+    --shadow-chrome: inset 0 1px 0 var(--glass-rim-hi), inset 0 -1px 0 var(--glass-rim-lo), 0 6px 20px -12px var(--shadow-tint-lg);
+    --shadow-popover:
+      inset 0 1px 0 var(--glass-rim-hi),
+      inset 0 -1px 0 var(--glass-rim-lo),
+      0 2px 6px -2px var(--shadow-tint-sm),
+      0 18px 40px -12px var(--shadow-tint-lg);
     /* Type */
     --font-sans: "IBM Plex Sans", system-ui, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -52,20 +81,33 @@
     --radius-sm: 2px;
     --radius-md: 4px;
     --radius-lg: 4px;
+    /* Concentric segmented track: outer = inner (4px) + padding (2px). */
+    --radius-track: 6px;
+    --track-pad: 2px;
     /* Motion and hit area */
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --dur-fast: 140ms;
     --dur-base: 200ms;
+    --dur-press: 90ms;
     --touch-min: 44px;
   }
 
   [data-theme="dark"] {
     color-scheme: dark;
     --surface-canvas: oklch(0.132 0.012 242);
-    --surface-card: oklch(0.172 0.013 242);
+    --surface-card: oklch(0.162 0.013 242);
     --surface-inset: oklch(0.108 0.011 242);
-    --surface-chrome: oklch(0.155 0.013 242);
-    --surface-hover: oklch(0.205 0.014 242);
+    --surface-chrome: oklch(0.162 0.013 242);
+    --surface-popover: oklch(0.192 0.014 242);
+    --surface-hover: oklch(0.212 0.014 242);
+    --surface-chrome-glass: oklch(0.162 0.013 242 / 0.78);
+    --surface-popover-glass: oklch(0.192 0.014 242 / 0.80);
+    --surface-chrome-solid: oklch(0.162 0.013 242);
+    --glass-edge: oklch(1 0 0 / 0.08);
+    --glass-rim-hi: oklch(1 0 0 / 0.10);
+    --glass-rim-lo: oklch(0.06 0.01 242 / 0.6);
+    --glass-sheen: oklch(1 0 0 / 0.06);
+    --ambient-wash: oklch(0.70 0.13 158 / 0.06);
     --ink-primary: oklch(0.945 0.006 235);
     --ink-secondary: oklch(0.79 0.012 238);
     --ink-muted: oklch(0.70 0.012 238);
@@ -87,25 +129,77 @@
     --status-warn-bg: oklch(0.25 0.045 75);
     --status-block-fg: oklch(0.775 0.135 24);
     --status-block-bg: oklch(0.245 0.06 24);
-    /* 1px top highlight on raised panels, no drop shadows. */
-    --shadow-card: inset 0 1px 0 var(--border-rim);
-    --shadow-chrome: inset 0 -1px 0 var(--border-subtle);
-    --shadow-popover: inset 0 1px 0 var(--border-rim), 0 16px 40px oklch(0.05 0.01 242 / 0.55);
+    /* Lightness ladder + 1px ring + 1px specular top rim. No muddy drop shadows on panels. */
+    --ring-subtle: oklch(1 0 0 / 0.08);
+    --shadow-tint-sm: oklch(0.06 0.01 242 / 0.5);
+    --shadow-tint-md: oklch(0.06 0.01 242 / 0.4);
+    --shadow-tint-lg: oklch(0.05 0.01 242 / 0.55);
+    --specular-top: oklch(1 0 0 / 0.08);
+    --btn-rim: oklch(1 0 0 / 0.18);
+    --shadow-card: 0 0 0 1px var(--ring-subtle), inset 0 1px 0 var(--specular-top);
+    --shadow-control: 0 1px 2px -1px var(--shadow-tint-sm), inset 0 1px 0 var(--specular-top);
+    --shadow-pill: 0 0 0 1px var(--ring-subtle), 0 1px 2px -1px var(--shadow-tint-sm), inset 0 1px 0 var(--specular-top);
+    --shadow-chrome: inset 0 1px 0 var(--glass-rim-hi), inset 0 -1px 0 var(--glass-rim-lo), 0 6px 20px -12px var(--shadow-tint-lg);
+    --shadow-popover:
+      inset 0 1px 0 var(--glass-rim-hi),
+      inset 0 -1px 0 var(--glass-rim-lo),
+      0 2px 6px -2px var(--shadow-tint-sm),
+      0 16px 40px var(--shadow-tint-lg);
   }
 }
 
 @layer materials {
+  /* Matte reading surface: ring + tinted ambient shadow + specular top (light), lightness ladder + rim (dark). */
   .surface-matte {
     background-color: var(--surface-card);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid transparent;
     box-shadow: var(--shadow-card);
   }
-  .surface-chrome {
-    background-color: var(--surface-chrome);
-    border-bottom: 1px solid var(--border-subtle);
+  /*
+   * Optical glass. Chrome only: sticky command bar, floating popovers, dialogs and drawers.
+   * Never behind tables, logs, editors, or forms, and never nested inside another glass layer.
+   */
+  .glass {
+    background-color: var(--glass-tint, var(--surface-chrome-glass));
+    background-image: linear-gradient(180deg, var(--glass-sheen) 0%, transparent 55%);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+  }
+  .glass-chrome {
+    --glass-tint: var(--surface-chrome-glass);
+    border-bottom: 1px solid var(--glass-edge);
+    box-shadow: var(--shadow-chrome);
+  }
+  .glass-float {
+    --glass-tint: var(--surface-popover-glass);
+    border: 1px solid var(--glass-edge);
+    box-shadow: var(--shadow-popover);
   }
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+  /* Accessibility fallback: opaque chrome when transparency is reduced, contrast is raised, or blur is unsupported. */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .glass {
+      background-color: var(--surface-chrome-solid);
+      background-image: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+  @supports not ((-webkit-backdrop-filter: none) or (backdrop-filter: none)) {
+    .glass {
+      background-color: var(--surface-chrome-solid);
+    }
+  }
+  @media (prefers-contrast: more) {
+    .surface-matte,
+    .glass-float {
+      border-color: var(--border-strong);
+    }
+    .glass-chrome {
+      border-bottom-color: var(--border-strong);
+    }
   }
 }
 

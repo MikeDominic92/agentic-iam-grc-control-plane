@@ -60,7 +60,7 @@ export function GuidedTourDialog({
     <Dialog.Root open={open} onOpenChange={(o) => onOpenChange(o)}>
       <Dialog.Portal>
         <Dialog.Backdrop className="dialog-backdrop" />
-        <Dialog.Popup className="dialog-popup surface-matte" data-testid="tour-dialog">
+        <Dialog.Popup className="dialog-popup glass glass-float" data-testid="tour-dialog">
           <div className="dialog-head">
             <div>
               <Dialog.Title className="dialog-title">90 Second Guided Tour</Dialog.Title>
