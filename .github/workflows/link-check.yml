@@ -13,7 +13,7 @@ jobs:
     name: Logged-out HTTP 200
     runs-on: ubuntu-latest
     env:
-      DEMO_URL: https://aegisjit.netlify.app/
+      DEMO_URL: https://aegisjit-flagship-26.netlify.app/
     steps:
       - name: Probe the live demo
         run: |

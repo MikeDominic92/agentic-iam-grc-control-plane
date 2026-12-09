@@ -5,9 +5,9 @@ AegisJIT blocks wildcard and toxic access grants before a human can approve them
 [![CI](https://img.shields.io/github/actions/workflow/status/MikeDominic92/agentic-iam-grc-control-plane/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/MikeDominic92/agentic-iam-grc-control-plane/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1B4BD6?style=flat-square)](LICENSE)
 [![Golden evals: 60/60](https://img.shields.io/badge/golden%20evals-60%2F60-067647?style=flat-square)](golden/results.json)
-[![Live demo](https://img.shields.io/website?url=https%3A%2F%2Faegisjit.netlify.app&style=flat-square&label=live%20demo)](https://aegisjit.netlify.app)
+[![Live demo](https://img.shields.io/website?url=https%3A%2F%2Faegisjit-flagship-26.netlify.app&style=flat-square&label=live%20demo)](https://aegisjit-flagship-26.netlify.app)
 
-[Live Browser Demo](https://aegisjit.netlify.app) · [30-Second Browser Test](#30-second-browser-test) · [3-Minute Local Verification](#3-minute-local-verification) · [Architecture](docs/ARCHITECTURE.md) · [Engineering Decisions](#engineering-decisions-and-tradeoffs)
+[Live Browser Demo](https://aegisjit-flagship-26.netlify.app) · [30-Second Browser Test](#30-second-browser-test) · [3-Minute Local Verification](#3-minute-local-verification) · [Architecture](docs/ARCHITECTURE.md) · [Engineering Decisions](#engineering-decisions-and-tradeoffs)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/arch-dark.png">
@@ -19,7 +19,7 @@ AegisJIT blocks wildcard and toxic access grants before a human can approve them
 
 ## 30-Second Browser Test
 
-1. Open the [live demo](https://aegisjit.netlify.app) (seeded, no login). Click the cobalt `Block Wildcard *:* -> Scope 1h JIT` button in the sticky command bar. The right Inspector drawer shows the `EXPLICIT_DENY` verdict citing `SOD-001` and the 1-hour least-privilege diff.
+1. Open the [live demo](https://aegisjit-flagship-26.netlify.app) (seeded, no login). Click the cobalt `Block Wildcard *:* -> Scope 1h JIT` button in the sticky command bar. The right Inspector drawer shows the `EXPLICIT_DENY` verdict citing `SOD-001` and the 1-hour least-privilege diff.
 2. Open the `Policy and SoD Evaluator` folder in the left rail and edit the Identity Policy JSON so a statement reads `"Action": "*"` (or type a raw `Action:*`). The verdict flips live to `EXPLICIT_DENY` citing `SOD-001`, with the winning statement marked.
 3. Press `F5`. Your edits, JIT approvals, and the SHA-256 receipt chain persist. Open the utility menu (the `⋯` button in the command bar) and click `Reset Demo` to restore seed `20261207`.
 

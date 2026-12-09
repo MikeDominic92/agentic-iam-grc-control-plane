@@ -5,7 +5,7 @@ requests, connector logs, and controls are surfaced first. It never forks code: 
 policy evaluator, the same guardrails (SOD-001 to SOD-006), and the same 60 golden eval cases.
 
 Open a preset by appending `?profile=<slug>` to the demo URL, for example
-`https://aegisjit.netlify.app/?profile=tines-grc-automation`. The REST API accepts the same parameter
+`https://aegisjit-flagship-26.netlify.app/?profile=tines-grc-automation`. The REST API accepts the same parameter
 (`GET /api/identities?profile=<slug>`). An unknown slug falls back to the configured default preset.
 
 | Preset slug | Domain archetype | What the preset opens and demonstrates |
@@ -20,12 +20,12 @@ Open a preset by appending `?profile=<slug>` to the demo URL, for example
 ## Usage
 
 ```text
-https://aegisjit.netlify.app/?profile=default
-https://aegisjit.netlify.app/?profile=conductorone-agentic-iga
-https://aegisjit.netlify.app/?profile=tines-grc-automation
-https://aegisjit.netlify.app/?profile=exegy-drata-compliance
-https://aegisjit.netlify.app/?profile=mozilla-grc-control-plane
-https://aegisjit.netlify.app/?profile=principal-ccm-controls
+https://aegisjit-flagship-26.netlify.app/?profile=default
+https://aegisjit-flagship-26.netlify.app/?profile=conductorone-agentic-iga
+https://aegisjit-flagship-26.netlify.app/?profile=tines-grc-automation
+https://aegisjit-flagship-26.netlify.app/?profile=exegy-drata-compliance
+https://aegisjit-flagship-26.netlify.app/?profile=mozilla-grc-control-plane
+https://aegisjit-flagship-26.netlify.app/?profile=principal-ccm-controls
 ```
 
 Locally, the same parameter works against `python run.py` at `http://127.0.0.1:8000/?profile=<slug>`.
