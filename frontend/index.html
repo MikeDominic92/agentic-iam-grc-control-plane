@@ -2,23 +2,12 @@
 <html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="AegisJIT: agentic IAM, just-in-time access governance, and multi-framework GRC control plane with SHA-256 audit receipts." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="AegisJIT: live AWS IAM and Okta policy evaluation, just-in-time approvals, and signed OSCAL evidence, running entirely in your browser on synthetic data." />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>AegisJIT Control Plane</title>
-    <script>
-      (function () {
-        try {
-          var p = new URLSearchParams(window.location.search);
-          var t = p.get('theme') || p.get('mode');
-          if (t !== 'light' && t !== 'dark') {
-            t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-          }
-          document.documentElement.setAttribute('data-theme', t);
-        } catch (e) {}
-      })();
-    </script>
+    <title>AegisJIT: cryptographic vault for access risk</title>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

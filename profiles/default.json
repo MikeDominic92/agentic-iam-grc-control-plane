@@ -3,7 +3,7 @@
   "name": "AegisJIT Control Plane",
   "archetype": "Agentic IAM and Multi-Framework GRC Control Plane",
   "target_companies": [
-    "Any identity, GRC, or security automation team"
+    "Identity, GRC, and security automation teams"
   ],
   "tagline": "Govern human and AI agent access with time-bound grants, human approval, and hash-chained proof.",
   "primary_workflow": "Review the entitlement graph, block an AI agent wildcard request, diagnose a broken connector, and export a signed evidence pack.",

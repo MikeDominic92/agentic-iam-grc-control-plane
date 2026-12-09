@@ -1,9 +1,9 @@
 {
   "id": "exegy-drata-compliance",
   "name": "Automated Compliance Admin",
-  "archetype": "Automated Compliance Admin (Exegy / Drata)",
+  "archetype": "Automated Compliance Admin",
   "target_companies": [
-    "Exegy"
+    "Compliance automation administrators"
   ],
   "tagline": "A post-handoff IdP 403 breaks evidence sync while a departed employee still holds active access.",
   "primary_workflow": "Post-partner-handoff IdP 403 connector failure, joiner-leaver active account drift, ISO 27001 evidence pack export.",

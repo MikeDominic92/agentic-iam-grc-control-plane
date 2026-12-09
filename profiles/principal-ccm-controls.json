@@ -1,9 +1,9 @@
 {
   "id": "principal-ccm-controls",
   "name": "Continuous Controls Monitoring",
-  "archetype": "Continuous Controls Monitoring (Principal)",
+  "archetype": "Continuous Controls Monitoring",
   "target_companies": [
-    "Principal"
+    "Continuous controls monitoring teams"
   ],
   "tagline": "Deterministic SQL control tests catch a terminated user with live access and trace every KRI to source rows.",
   "primary_workflow": "Terminated user with active entitlement caught by deterministic control test, KRI drill-down to source rows.",

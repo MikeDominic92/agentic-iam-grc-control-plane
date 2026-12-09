@@ -39,6 +39,16 @@ export const DEFAULT_PROFILE = 'conductorone-agentic-iga';
 
 export const PROFILES: Profile[] = [
   {
+    id: 'default',
+    label: 'Reference Workspace',
+    archetype: 'Agentic IAM and multi-framework GRC control plane',
+    primary_workflow:
+      'Review the entitlement graph, block an AI agent wildcard request, diagnose a broken connector, and export a signed evidence pack.',
+    headline: 'Every grant in this vault is time-boxed, approved by a named human, and written to a SHA-256 receipt chain.',
+    emphasis_frameworks: ['NIST 800-53', 'SOC 2', 'ISO 27001'],
+    focus: { identity_id: 'ag-02', request_id: 'jit-001', log_id: 'cl-01', control_id: 'AC-6' },
+  },
+  {
     id: 'conductorone-agentic-iga',
     label: 'Agentic IGA Platform',
     archetype: 'Agentic identity governance and administration',

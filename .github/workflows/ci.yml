@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   backend:
-    name: Backend (SQLite, evals, confidentiality, diagram)
+    name: Backend (SQLite, evals, claims, clean-room gates)
     runs-on: ubuntu-latest
     env:
       APP_LLM_MODE: mock
@@ -23,16 +23,27 @@ jobs:
         run: pip install -r requirements.txt
       - name: Seed determinism
         run: python scripts/seed_synthetic.py --verify-determinism
-      - name: Unit and API tests
-        run: python -m pytest backend/tests -q
+      - name: Unit, API, and claims parity tests
+        run: python -m pytest -q
       - name: Golden evals
-        run: python evals/run_eval.py --save-baseline
+        run: python evals/run_eval.py
+      - name: Golden mirror is committed
+        run: git diff --exit-code golden/cases/aegisjit.jsonl
       - name: Confidentiality scan
         run: python scripts/check_confidentiality.py
-      - name: Architecture diagram is up to date
+      - name: Claims match golden/results.json
+        run: python scripts/sync_claims.py --check
+      - name: Copy and asset gate
+        run: python scripts/slop_gate.py
+      - name: Architecture diagrams are up to date
         run: |
           python scripts/generate_svg_diagram.py
-          git diff --exit-code docs/architecture.svg
+          git diff --exit-code docs/architecture.svg docs/architecture-dark.svg
+          for f in docs/arch-light.png docs/arch-dark.png; do
+            test -f "$f" || { echo "missing $f (run: make diagram)"; exit 1; }
+            size=$(stat -c %s "$f")
+            test "$size" -lt 1048576 || { echo "$f is $size bytes (limit 1 MB)"; exit 1; }
+          done
 
   postgres:
     name: Backend (PostgreSQL 16)
@@ -68,23 +79,42 @@ jobs:
         run: python -m pytest backend/tests -q
 
   frontend:
-    name: Frontend build
+    name: Frontend (typecheck, build, Playwright)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+        env:
+          VITE_APP_MODE: browser
+      - name: No sourcemaps in dist
+        run: |
+          maps=$(find dist -name '*.map' | wc -l)
+          if [ "$maps" -ne 0 ]; then find dist -name '*.map'; echo "found $maps sourcemap file(s)"; exit 1; fi
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright
+        run: npm run test:e2e
+
+  gitleaks:
+    name: Secrets scan (full history)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # hashFiles() is only evaluated at step level, so each step is gated on it.
-      - name: Detect frontend
-        if: ${{ hashFiles('frontend/package.json') == '' }}
-        run: echo "frontend/package.json not found; skipping frontend build"
-      - uses: actions/setup-node@v4
-        if: ${{ hashFiles('frontend/package.json') != '' }}
         with:
-          node-version: "20"
-      - name: Install
-        if: ${{ hashFiles('frontend/package.json') != '' }}
-        working-directory: frontend
-        run: npm ci
-      - name: Build
-        if: ${{ hashFiles('frontend/package.json') != '' }}
-        working-directory: frontend
-        run: npm run build
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

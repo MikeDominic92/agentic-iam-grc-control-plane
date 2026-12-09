@@ -1,7 +1,8 @@
 /**
- * REST client. Calls the live FastAPI `/api/*` endpoints first. When no backend is attached
- * (for example a static draft preview), it silently falls back to the deterministic in-browser
- * mock engine, which serves the frozen `types.ts` contract directly. Never logs to the console.
+ * REST client. By default the app runs entirely on the deterministic in-browser engine and never
+ * calls `fetch`: zero network egress. The live FastAPI `/api/*` path is opt-in only, when the build
+ * sets `VITE_API_ENABLED=true` or the URL carries `?backend=live`, and never when the build sets
+ * `VITE_APP_MODE=browser`. A live call that fails falls back to the browser engine silently.
  *
  * The live backend speaks its own field vocabulary (`provider`, `requested_scope`,
  * `human_status: "pending_human"`, `ALLOW_PENDING_HUMAN`, metric objects, ...). Every live
@@ -739,15 +740,12 @@ const toExportIn = (b: EvidenceExportBody) => ({ profile_id: b.profile_id });
 let modePromise: Promise<ApiMode> | null = null;
 let resolvedMode: ApiMode | null = null;
 
-function forcedMode(): ApiMode | null {
-  if (typeof window === 'undefined') return 'mock';
-  const q = new URLSearchParams(window.location.search).get('api');
-  if (q === 'mock' || q === 'live') return q;
-  const env = (import.meta.env.VITE_AEGIS_API_MODE as string | undefined)?.toLowerCase();
-  if (env === 'mock' || env === 'live') return env;
-  // Static draft previews have no backend; skip the probe so nothing 404s.
-  if (/\.netlify\.app$/i.test(window.location.hostname)) return 'mock';
-  return null;
+/** Live mode is opt-in. The static browser build can never reach `/api`, so nothing 404s or leaks. */
+export function liveBackendRequested(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (import.meta.env.VITE_APP_MODE === 'browser') return false;
+  if (import.meta.env.VITE_API_ENABLED === 'true') return true;
+  return new URLSearchParams(window.location.search).get('backend') === 'live';
 }
 
 async function fetchJson(method: string, path: string, body: unknown, timeoutMs: number): Promise<{ status: number; data: unknown }> {
@@ -770,8 +768,7 @@ async function fetchJson(method: string, path: string, body: unknown, timeoutMs:
 }
 
 async function probe(): Promise<ApiMode> {
-  const forced = forcedMode();
-  if (forced) return forced;
+  if (!liveBackendRequested()) return 'mock';
   try {
     const { status, data } = await fetchJson('GET', '/api/health', undefined, PROBE_TIMEOUT_MS);
     if (status !== 200) return 'mock';
@@ -837,7 +834,17 @@ async function request<T, B = undefined>(method: 'GET' | 'POST', path: string, b
       if (status >= 400 && status < 500 && isObj(data)) throw new ApiError(status, detailOf(data, status));
     }
   }
-  return mockRequest(method, path, body) as T;
+  const out = mockRequest(method, path, body) as T;
+  if (method === 'POST') for (const fn of mutationListeners) fn();
+  return out;
+}
+
+const mutationListeners = new Set<() => void>();
+
+/** Called after every successful browser-engine mutation (evaluate, decide, export, reset). */
+export function onEngineMutation(fn: () => void): () => void {
+  mutationListeners.add(fn);
+  return () => mutationListeners.delete(fn);
 }
 
 /* ------------------------------------------------------------------ */

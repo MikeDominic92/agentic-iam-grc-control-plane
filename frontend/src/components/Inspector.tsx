@@ -1,0 +1,480 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Dialog } from '@base-ui/react/dialog';
+import { useApp, provenanceText, type InspectorSubject } from '../state';
+import { api, ApiError } from '../api/client';
+import type { ConnectorDebugResponse } from '../api/types';
+import { statementSource, synthesize, type Provenance, type Synthesis } from '../lib/iamEvaluator';
+import { THEOREMS, proofFor, rulesForRequest } from '../lib/guardrails';
+import { citationsFor } from '../lib/policy';
+import { fixCommand } from '../lib/connectorFix';
+import { HONESTY_NOTICE } from '../lib/evidenceZip';
+import { CodeBlock, Diff } from './CodeBlock';
+import { IconClose } from './Glyphs';
+
+const isWild = (s: string) => /^\*$|^\*:\*$|^action:\*$|^[a-z0-9-]+:\*$/i.test(s.trim()) || s.trim() === '*';
+
+export function ProvenanceLine({ p, testId }: { p: Provenance | null; testId?: string }) {
+  if (!p) return null;
+  return (
+    <p className="provenance" data-testid={testId}>
+      <span className="sr-only">Winning statement provenance: </span>
+      <mark>{p.policy}</mark>
+      <span className="arrow" aria-hidden="true">
+        {'->'}
+      </span>
+      <mark>{p.sid}</mark>
+      <span className="arrow" aria-hidden="true">
+        {'->'}
+      </span>
+      <mark data-testid={testId ? `${testId}-pattern` : undefined}>{p.pattern}</mark>
+    </p>
+  );
+}
+
+function SynthesisBlock({ s, prefix }: { s: Synthesis; prefix: string }) {
+  return (
+    <>
+      <section className="drawer-section">
+        <h3>Policy delta, scoped to 1 hour</h3>
+        <Diff lines={s.diff} testId={`${prefix}-diff`} />
+      </section>
+      <section className="drawer-section">
+        <CodeBlock title="Least-privilege IAM policy JSON" text={s.policyJson} testId={`${prefix}-policy`} />
+        <CodeBlock title="AWS CLI" text={s.cli} testId={`${prefix}-cli`} />
+        <CodeBlock title="Terraform" text={s.terraform} testId={`${prefix}-terraform`} />
+      </section>
+    </>
+  );
+}
+
+function EvidenceSection() {
+  const { exportZip, zip, zipBusy, zipError } = useApp();
+  return (
+    <section className="drawer-section" aria-label="Signed evidence">
+      <h3>Signed evidence ZIP</h3>
+      <p className="notice">{HONESTY_NOTICE}</p>
+      <div className="row">
+        <button type="button" className="btn" onClick={() => void exportZip()} disabled={zipBusy} data-testid="inspector-export-zip">
+          {zipBusy ? 'Signing' : 'Export Signed ZIP'}
+        </button>
+      </div>
+      {zipError && (
+        <p className="alert" role="alert">
+          {zipError}
+        </p>
+      )}
+      {zip && <CodeBlock title={`ZIP SHA-256 (${zip.alg})`} text={zip.zipSha256} testId="inspector-zip-sha" />}
+    </section>
+  );
+}
+
+function EvaluationBody() {
+  const { evaluation: ev, workbench } = useApp();
+  const src = statementSource(workbench.iam, ev.winning);
+  return (
+    <>
+      <section className="drawer-section">
+        <div className="verdict" data-verdict={ev.verdict} data-testid="inspector-verdict">
+          <span className="verdict-word">{ev.verdict}</span>
+          <p>{ev.headline}</p>
+          {ev.verdict !== ev.awsVerdict && <p className="notice">AWS evaluation alone: {ev.awsVerdict}. The AegisJIT guardrail overlay overrides it.</p>}
+        </div>
+      </section>
+      {ev.winning && (
+        <section className="drawer-section">
+          <h3>Winning statement</h3>
+          <ProvenanceLine p={ev.winning} testId="inspector-provenance" />
+          {src && (
+            <pre className="codeblock-pre" tabIndex={0} aria-label="Winning statement source">
+              <code>
+                {src.before}
+                <mark>{src.match}</mark>
+                {src.after}
+              </code>
+            </pre>
+          )}
+        </section>
+      )}
+      {ev.synthesis ? (
+        <SynthesisBlock s={ev.synthesis} prefix="inspector" />
+      ) : (
+        <p className="notice">No wildcard to scope: the current identity policy already names concrete actions.</p>
+      )}
+    </>
+  );
+}
+
+function IdentityBody({ id }: { id: string }) {
+  const { identities, goTo, inspect } = useApp();
+  const who = identities?.identities.find((i) => i.id === id);
+  const wild = who?.entitlements.find((e) => e.is_wildcard);
+  const synth = useMemo(() => {
+    if (!who || !wild) return null;
+    const handle = who.email.split('@')[0];
+    return synthesize(
+      { principalArn: `arn:aws:iam::210000000001:role/${handle}`, action: '', resource: wild.resource, contextJson: '', durationHours: '1', approverId: '', principalStatus: 'active' },
+      wild.permission,
+    );
+  }, [who, wild]);
+  if (!who) return <p className="notice">Identity not found in this workspace.</p>;
+  return (
+    <>
+      <dl className="facts">
+        <div>
+          <dt>Principal</dt>
+          <dd>{who.principal_type === 'ai_agent' ? 'AI agent' : 'Human'}</dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd className={who.status === 'active' ? '' : 'word word-deny'}>{who.status}</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd className="mono">{who.email}</dd>
+        </div>
+        <div>
+          <dt>Tenant</dt>
+          <dd className="mono">{who.tenant}</dd>
+        </div>
+        <div>
+          <dt>Risk score</dt>
+          <dd className="num">{who.risk_score}</dd>
+        </div>
+        <div>
+          <dt>Owner</dt>
+          <dd className="mono">{who.owner_id ?? 'self'}</dd>
+        </div>
+      </dl>
+      <section className="drawer-section">
+        <h3>Grants</h3>
+        <div className="table-wrap">
+          <table className="ledger">
+            <thead>
+              <tr>
+                <th>Permission</th>
+                <th>System</th>
+                <th>Grant</th>
+              </tr>
+            </thead>
+            <tbody>
+              {who.entitlements.map((e) => (
+                <tr key={e.id}>
+                  <td>
+                    <span className={`mono ${e.is_wildcard ? 'word-deny' : ''}`}>{e.permission}</span>
+                    <span className="sub mono">{e.resource}</span>
+                    {e.drift_reason && <span className="sub">{e.drift_reason}</span>}
+                  </td>
+                  <td>{e.system}</td>
+                  <td className={e.grant_type === 'standing' ? 'word word-warn' : 'word word-allow'}>{e.grant_type}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {wild && synth && (
+        <>
+          <section className="drawer-section">
+            <h3>Winning grant</h3>
+            <ProvenanceLine p={{ layer: 'identity', policy: `${wild.system} grant ${wild.id}`, sid: wild.resource.split(/[:/]/).pop() || wild.id, index: 0, field: 'Action', pattern: wild.permission }} testId="inspector-provenance" />
+          </section>
+          <SynthesisBlock s={synth} prefix="inspector" />
+        </>
+      )}
+      <div className="row">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            inspect(null);
+            goTo('jit', { simulateIdentityId: who.id });
+          }}
+        >
+          Test a request for {who.display_name}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function RequestBody({ id }: { id: string }) {
+  const { identities, goTo, inspect } = useApp();
+  const r = identities?.jit_requests.find((x) => x.id === id);
+  const synth = useMemo(() => {
+    if (!r || !isWild(r.scope)) return null;
+    return synthesize({ principalArn: `arn:aws:iam::210000000001:role/${r.identity_id}`, action: '', resource: r.resource, contextJson: '', durationHours: '1', approverId: '', principalStatus: 'active' }, r.scope);
+  }, [r]);
+  if (!r) return <p className="notice">Request not found.</p>;
+  const cites = citationsFor(r.policy_decision, r.blocked_rules);
+  const rules = rulesForRequest(r.blocked_rules);
+  return (
+    <>
+      <div className="verdict" data-verdict={r.policy_decision === 'READY_FOR_HUMAN_GATE' ? 'ALLOW' : 'EXPLICIT_DENY'}>
+        <span className="verdict-word">{r.status === 'approved' ? 'APPROVED' : r.status === 'denied' ? 'DENIED' : r.policy_decision}</span>
+        <ul className="prose" style={{ margin: 0, paddingLeft: 18 }}>
+          {r.reasons.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      </div>
+      <dl className="facts">
+        <div>
+          <dt>Scope</dt>
+          <dd className="mono">{r.scope}</dd>
+        </div>
+        <div>
+          <dt>Resource</dt>
+          <dd className="mono">{r.resource}</dd>
+        </div>
+        <div>
+          <dt>Duration</dt>
+          <dd className="num">{r.requested_hours}h</dd>
+        </div>
+        <div>
+          <dt>Rules</dt>
+          <dd className="mono">{rules.length ? rules.join(', ') : 'none tripped'}</dd>
+        </div>
+      </dl>
+      <p className="notice">
+        Citations: {cites.map((c) => `${c.rule} (${c.refs.join(', ')})`).join('; ')}
+      </p>
+      {synth && (
+        <>
+          <section className="drawer-section">
+            <h3>Winning statement</h3>
+            <ProvenanceLine p={{ layer: 'identity', policy: `${r.system} request ${r.id}`, sid: r.requester_name, index: 0, field: 'Action', pattern: r.scope }} testId="inspector-provenance" />
+          </section>
+          <SynthesisBlock s={synth} prefix="inspector" />
+        </>
+      )}
+      <div className="row">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            inspect(null);
+            goTo('jit', { requestId: r.id });
+          }}
+        >
+          Open at the human gate
+        </button>
+      </div>
+    </>
+  );
+}
+
+function ConnectorBody({ id }: { id: string }) {
+  const { connectors, profileId } = useApp();
+  const log = connectors?.connectors.find((c) => c.id === id) ?? null;
+  const [res, setRes] = useState<ConnectorDebugResponse | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let alive = true;
+    api
+      .debugConnector({ log_id: id, profile_id: profileId })
+      .then((r) => alive && setRes(r))
+      .catch((e) => alive && setErr(e instanceof ApiError ? e.message : 'Diagnosis failed.'));
+    return () => {
+      alive = false;
+    };
+  }, [id, profileId]);
+  if (!log) return <p className="notice">Connector log not found.</p>;
+  return (
+    <>
+      <dl className="facts">
+        <div>
+          <dt>Request</dt>
+          <dd className="mono">
+            {log.method} {log.endpoint}
+          </dd>
+        </div>
+        <div>
+          <dt>HTTP</dt>
+          <dd className="num">{log.http_status}</dd>
+        </div>
+        <div>
+          <dt>Observed</dt>
+          <dd className="mono">{log.observed_at}</dd>
+        </div>
+      </dl>
+      {err && (
+        <p className="alert" role="alert">
+          {err}
+        </p>
+      )}
+      {res && (
+        <>
+          <div className="verdict" data-verdict={res.fault_category === 'healthy' ? 'ALLOW' : 'IMPLICIT_DENY'}>
+            <span className="verdict-word">{res.fault_category}</span>
+            <p>{res.summary}</p>
+            <p className="notice">{res.root_cause}</p>
+          </div>
+          <section className="drawer-section">
+            <h3>Remediation</h3>
+            <ol style={{ margin: 0, paddingLeft: 20 }}>
+              {res.remediation_steps.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ol>
+            <p className="notice">{res.human_gate_note}</p>
+          </section>
+          <CodeBlock title="Read-only check" text={fixCommand(res, log)} testId="inspector-fix" />
+        </>
+      )}
+    </>
+  );
+}
+
+function RuleBody({ id }: { id: (typeof THEOREMS)[number]['id'] }) {
+  const { identities, crosswalk, goTo, inspect } = useApp();
+  const t = THEOREMS.find((x) => x.id === id)!;
+  const proof = proofFor(id, identities, crosswalk);
+  return (
+    <>
+      <p className="theorem-body">{t.statement}</p>
+      <p className="proof">
+        <span className="proof-label">{proof.tripped ? 'Counterexample.' : 'Holds.'}</span>
+        <span className={proof.tripped ? 'hl' : undefined}>{proof.text}</span>
+      </p>
+      <p className="notice">References: {t.refs.join(', ')}</p>
+      <div className="row">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            inspect(null);
+            goTo('evaluator');
+          }}
+        >
+          Test this rule in the evaluator
+        </button>
+      </div>
+    </>
+  );
+}
+
+function ControlBody({ id }: { id: string }) {
+  const { crosswalk } = useApp();
+  const c = crosswalk?.controls.find((x) => x.control_id === id);
+  if (!c) return <p className="notice">Control not found.</p>;
+  return (
+    <>
+      <dl className="facts">
+        <div>
+          <dt>OSCAL id</dt>
+          <dd className="mono">{c.oscal_id}</dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd className={`word ${c.status === 'pass' ? 'word-allow' : c.status === 'warn' ? 'word-warn' : 'word-deny'}`}>{c.status.toUpperCase()}</dd>
+        </div>
+        <div>
+          <dt>Evidence</dt>
+          <dd>
+            {c.evidence.freshness}, {c.evidence.age_days} days old, expires {c.evidence.expires_at.slice(0, 10)}
+          </dd>
+        </div>
+        <div>
+          <dt>KRI</dt>
+          <dd className="num">
+            {c.check.kri_name}: {c.check.kri_value} (threshold {c.check.threshold})
+          </dd>
+        </div>
+      </dl>
+      <section className="drawer-section">
+        <h3>Framework mappings</h3>
+        <ul style={{ margin: 0, paddingLeft: 18 }}>
+          {Object.entries(c.mappings).map(([fw, ids]) => (
+            <li key={fw}>
+              {fw}: <span className="mono">{ids.join(', ') || 'n/a'}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <CodeBlock title="Control check SQL" text={c.check.sql} testId="inspector-sql" />
+      {c.check.failing_rows.length > 0 && (
+        <section className="drawer-section">
+          <h3>Failing rows</h3>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {c.check.failing_rows.map((r) => (
+              <li key={`${r.identity_id}-${r.detail}`}>
+                <span className="mono">{r.identity_id}</span> {r.display_name}: {r.detail}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function titleFor(s: InspectorSubject, ctx: ReturnType<typeof useApp>): { kicker: string; title: string } {
+  switch (s.kind) {
+    case 'evaluation':
+      return { kicker: 'Policy evaluation', title: `${ctx.evaluation.verdict} ${ctx.evaluation.guardrails.length ? `(${ctx.evaluation.guardrails.map((g) => g.rule).join(', ')})` : ''}`.trim() };
+    case 'identity':
+      return { kicker: 'Identity', title: ctx.identities?.identities.find((i) => i.id === s.id)?.display_name ?? s.id };
+    case 'request':
+      return { kicker: 'JIT request', title: s.id };
+    case 'connector':
+      return { kicker: 'Connector log', title: ctx.connectors?.connectors.find((c) => c.id === s.id)?.connector_name ?? s.id };
+    case 'rule':
+      return { kicker: 'Guardrail invariant', title: `Rule ${s.id}` };
+    case 'control':
+      return { kicker: 'OSCAL control', title: `${s.id} ${ctx.crosswalk?.controls.find((c) => c.control_id === s.id)?.title ?? ''}`.trim() };
+  }
+}
+
+export function Inspector({ subject, onClose }: { subject: InspectorSubject | null; onClose: () => void }) {
+  const ctx = useApp();
+  const [last, setLast] = useState<InspectorSubject | null>(subject);
+  useEffect(() => {
+    if (subject) setLast(subject);
+  }, [subject]);
+  const shown = subject ?? last;
+  let body: ReactNode = null;
+  let head = { kicker: '', title: '' };
+  if (shown) {
+    head = titleFor(shown, ctx);
+    body =
+      shown.kind === 'evaluation' ? (
+        <EvaluationBody />
+      ) : shown.kind === 'identity' ? (
+        <IdentityBody id={shown.id} />
+      ) : shown.kind === 'request' ? (
+        <RequestBody id={shown.id} />
+      ) : shown.kind === 'connector' ? (
+        <ConnectorBody id={shown.id} />
+      ) : shown.kind === 'rule' ? (
+        <RuleBody id={shown.id} />
+      ) : (
+        <ControlBody id={shown.id} />
+      );
+  }
+  return (
+    <Dialog.Root open={!!subject} onOpenChange={(o) => !o && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="scrim" />
+        <Dialog.Popup className="drawer" data-testid="inspector" aria-describedby={undefined}>
+          <header className="drawer-head glass">
+            <div className="drawer-head-text">
+              <span className="drawer-kicker">{head.kicker}</span>
+              <Dialog.Title className="drawer-title" data-testid="inspector-title">
+                {head.title}
+              </Dialog.Title>
+            </div>
+            <Dialog.Close className="btn btn-quiet btn-icon" aria-label="Close inspector" data-testid="inspector-close">
+              <IconClose />
+            </Dialog.Close>
+          </header>
+          <div className="drawer-body">
+            {body}
+            {shown && <EvidenceSection />}
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export { provenanceText };

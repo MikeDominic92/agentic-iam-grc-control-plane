@@ -1,9 +1,9 @@
 {
   "id": "tines-grc-automation",
   "name": "Security Workflow GRC",
-  "archetype": "Security Workflow GRC (Tines)",
+  "archetype": "Security Workflow GRC",
   "target_companies": [
-    "Tines"
+    "Security workflow and GRC automation teams"
   ],
   "tagline": "Stale SOC 2 evidence auto-blocks customer questionnaire claims while the vendor review queue waits on a human.",
   "primary_workflow": "Expiring SOC 2 evidence auto-blocking customer questionnaire claims, vendor review queue behind human approval.",

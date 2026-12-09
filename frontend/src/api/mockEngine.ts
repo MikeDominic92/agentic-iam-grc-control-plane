@@ -827,6 +827,15 @@ export const mockApi = {
     if (!req) throw new ApiError(404, `Unknown request ${body.request_id}`);
     if (!body.approver?.trim()) throw new ApiError(422, 'A named human approver is required.');
     if (req.status === 'approved' || req.status === 'denied') throw new ApiError(409, `Request ${req.id} was already ${req.status}.`);
+    const approverKey = body.approver.trim().toLowerCase();
+    const requester = IDENTITY_BY_ID.get(req.identity_id);
+    const agentNames = IDENTITIES.filter((i) => i.principal_type === 'ai_agent').flatMap((i) => [i.display_name.toLowerCase(), i.email.split('@')[0].toLowerCase()]);
+    if (body.decision === 'approve' && requester && (approverKey === requester.display_name.toLowerCase() || approverKey === requester.email.split('@')[0].toLowerCase())) {
+      throw new ApiError(409, `SOD-003: ${requester.display_name} cannot approve their own request.`);
+    }
+    if (body.decision === 'approve' && (agentNames.includes(approverKey) || /\bagent\b/.test(approverKey))) {
+      throw new ApiError(409, 'An AI agent cannot act as the human approver.');
+    }
     if (body.decision === 'approve' && req.policy_decision !== 'READY_FOR_HUMAN_GATE') {
       throw new ApiError(409, `Policy blocked (${req.policy_decision}); approval is not permitted. ${req.reasons[0] ?? ''}`.trim());
     }
@@ -971,6 +980,39 @@ export const mockApi = {
     return { valid: status.valid, count: status.count, genesis_hash: GENESIS_HASH, head_hash: status.head_hash, verified_at: nowIso(), receipts: clone(store.receipts) };
   },
 };
+
+/* ------------------------------------------------------------------ */
+/* Snapshot / restore for browser persistence                           */
+/* ------------------------------------------------------------------ */
+
+export interface EngineSnapshot {
+  v: 1;
+  seed: number;
+  requests: JitRequest[];
+  receipts: Receipt[];
+  nextRequest: number;
+  exports: number;
+}
+
+export function snapshotEngine(): EngineSnapshot {
+  return { v: 1, seed: SEED, ...clone(store) };
+}
+
+/** Accepts a stored snapshot only if its shape is sane and its receipt chain recomputes from genesis. */
+export function restoreEngine(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const s = raw as Partial<EngineSnapshot>;
+  if (s.v !== 1 || s.seed !== SEED || !Array.isArray(s.requests) || !Array.isArray(s.receipts)) return false;
+  if (typeof s.nextRequest !== 'number' || typeof s.exports !== 'number') return false;
+  if (!s.requests.every((r) => r && typeof r === 'object' && typeof (r as JitRequest).id === 'string')) return false;
+  if (!s.receipts.length || !verifyChain(s.receipts as Receipt[])) return false;
+  store = { requests: clone(s.requests), receipts: clone(s.receipts), nextRequest: s.nextRequest, exports: s.exports };
+  return true;
+}
+
+export function resetEngine(): void {
+  store = freshStore();
+}
 
 /** Route a REST call to the mock engine. Mirrors FastAPI paths exactly. */
 export function mockRequest(method: string, path: string, body?: unknown): unknown {

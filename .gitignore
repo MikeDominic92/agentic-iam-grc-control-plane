@@ -19,3 +19,4 @@ evals/results/*.tmp
 .DS_Store
 Thumbs.db
 qa-craft/
+qa-phase3/

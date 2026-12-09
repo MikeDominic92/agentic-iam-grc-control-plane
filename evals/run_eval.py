@@ -15,6 +15,10 @@ Brier score, Brier Skill Score, and Wilson 95% confidence intervals.
 Usage:
     python evals/run_eval.py                  # run, print scorecard, write evals/results/latest.json
     python evals/run_eval.py --save-baseline  # also write evals/results/baseline.json
+
+Every run also mirrors the scorecard to golden/results.json (identical bytes) and copies
+evals/golden.jsonl byte for byte to golden/cases/aegisjit.jsonl. claims.json is derived from
+golden/results.json by scripts/sync_claims.py (run `make claims`), which this script does not call.
 """
 
 from __future__ import annotations
@@ -46,6 +50,9 @@ from backend.app.util import canonical_json, sha256_hex  # noqa: E402
 
 GOLDEN = ROOT / "evals" / "golden.jsonl"
 RESULTS = ROOT / "evals" / "results"
+GOLDEN_DIR = ROOT / "golden"
+GOLDEN_RESULTS = GOLDEN_DIR / "results.json"
+GOLDEN_CASES = GOLDEN_DIR / "cases" / "aegisjit.jsonl"
 CATEGORIES = ("jit_sod_policy", "connector_fault_diagnosis", "framework_crosswalk", "owasp_agentic_wildcard")
 EXPECTED_PER_CATEGORY = 15
 HUMAN_APPROVER = "grc.approver@northstar-iam.example"
@@ -251,6 +258,9 @@ def main() -> int:
     (RESULTS / "latest.json").write_text(text, encoding="utf-8")
     if args.save_baseline:
         (RESULTS / "baseline.json").write_text(text, encoding="utf-8")
+    GOLDEN_CASES.parent.mkdir(parents=True, exist_ok=True)
+    GOLDEN_RESULTS.write_text(text, encoding="utf-8")
+    GOLDEN_CASES.write_bytes(GOLDEN.read_bytes())
 
     print(f"AegisJIT golden eval: {card['passed_cases']}/{card['total_cases']} passed")
     for name in ("policy_accuracy", "connector_diagnosis_accuracy", "crosswalk_exact_match",

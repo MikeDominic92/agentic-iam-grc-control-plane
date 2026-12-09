@@ -1,110 +1,163 @@
-# DESIGN.md: AegisJIT Visual, Interaction, and Accessibility Contract
+# DESIGN.md: Cryptographic Vault Monograph and Risk Ledger
 
-## 1. Identity: Precision Security Console
+AegisJIT is set like a cryptography monograph that happens to be interactive: a quiet archival page, one
+cobalt accent, rules stated as numbered theorem blocks, and every hash, ARN, and policy in a monospace face
+with tabular figures. The reading surface is matte. Only the command bar and its floating layers are glass.
 
-AegisJIT reads like a security operations instrument, not a demo template. Cool ash-slate surfaces, a deep
-forest-emerald accent (OKLCH hue `158`), a single crimson for risk, 1px hairlines, and angular 2px/4px
-geometry. Every metric, scope, TTL, and SHA-256 hash is set in IBM Plex Mono with `tabular-nums`.
+Token source of truth: `tokens.json` (W3C DTCG 2025.10), mirrored into the frontend stylesheet one to one.
 
-**Explicit bans (`REFLEX = 0`):** no warm cream canvas, no Inter, no round pill chips or filter capsules,
-no glass behind reading surfaces, no glass inside glass, no neon glow, no cards inside cards, no muddy black
-drop shadows in light mode, no `transition: all`, no raw hex colors outside `tokens.json` and
-`frontend/src/styles/tokens.css`, no punctuation dashes in visible UI copy, no lab or seed metadata on the
-main canvas (it lives in the frosted **Audit & Lab** popover).
+## 1. Typography
 
-## 2. Stack Lock
+Self-hosted through `@fontsource-variable/*@5.3.1` (latin subset, `font-display: swap`). No CDN requests.
 
-* React `19.3.1` + Vite `8.4.2` + TypeScript strict + Tailwind CSS `4.3.5`.
-* Single headless primitive base: `@base-ui/react` (Tabs, Popover, ToggleGroup, Dialog). Never mix Radix or React Aria.
-* Icons: `lucide-react`.
-* Fonts: **IBM Plex Sans** (UI) and **IBM Plex Mono** (scopes, policies, metrics, hashes), self-hosted through
-  `@fontsource/ibm-plex-sans` and `@fontsource/ibm-plex-mono` imported in `frontend/src/main.tsx`. Zero CDN requests.
-
-## 3. Palette and Materiality
-
-Token source of truth: `frontend/src/styles/tokens.css`, mirrored in `tokens.json` (W3C DTCG).
-
-| Role | Light | Dark |
+| Role | Family | Setting |
 | :--- | :--- | :--- |
-| Canvas | `oklch(0.968 0.005 230)` mineral slate | `oklch(0.132 0.012 242)` slate obsidian |
-| Panel | `oklch(0.996 0.002 230)` | `oklch(0.162 0.013 242)` canvas + 3% L, ring + 1px top rim `oklch(1 0 0 / 0.08)` |
-| Popover (solid) | `oklch(0.998 0.002 230)` | `oklch(0.192 0.014 242)` canvas + 6% L |
-| Code and policy well | `oklch(0.945 0.006 230)` | `oklch(0.108 0.011 242)` |
-| Hairline | `oklch(0.865 0.009 230)` | `oklch(0.275 0.014 242)` |
-| Ink | `oklch(0.175 0.015 240)` slate black | `oklch(0.945 0.006 235)` |
-| Accent | `oklch(0.425 0.125 158)` forest emerald | ink `oklch(0.775 0.13 158)`, solid `oklch(0.475 0.11 158)` |
-| Risk | `oklch(0.465 0.175 24)` crimson | `oklch(0.775 0.135 24)` |
+| Headings, folder names, control titles | Instrument Sans (`@fontsource-variable/instrument-sans`) | weight `600`, `letter-spacing: -0.02em` |
+| Body, ledger rows, verdict prose | IBM Plex Sans (`@fontsource-variable/ibm-plex-sans`) | `13.5px` to `14px`, `line-height: 1.5` |
+| IAM JSON, ARNs, OSCAL ids, SHA-256 digests, Terraform | Fira Code (`@fontsource-variable/fira-code`) | `12.5px`, `font-feature-settings: "liga" 0, "calt" 0`, `font-variant-numeric: tabular-nums` |
 
-Geometry: `--radius-sm: 2px` (tags, gauges), `--radius-md: 4px` and `--radius-lg: 4px` (controls, panels),
-`--radius-track: 6px` for segmented tracks. Radii are concentric: `outer = inner + padding`, so a 6px track with
-2px padding holds a 4px active segment. No corner is pinched.
+Ligatures are off in code so `=>`, `!=`, and `*:*` render exactly as typed. Headlines use one family and one
+weight; emphasis comes from size, never from a second face. There are no uppercase mono kickers above
+headings; small caps are reserved for theorem labels (`RULE SOD-001`) and the `COPIED` annotation.
 
-### 3.1 Surface physics
+## 2. Palettes
 
-* **Light elevation (matte panels):** a 3 layer translucent ring and slate tinted ambient shadow replace the
-  opaque hairline border:
-  `0 0 0 1px var(--ring-subtle), 0 1px 2px -1px var(--shadow-tint-sm), 0 4px 14px -4px var(--shadow-tint-md), inset 0 1px 0 var(--specular-top)`.
-  Shadow tints sit on slate hue `205`, never pure black.
-* **Dark elevation:** an OKLCH lightness ladder (canvas `0.132`, panel `+0.03`, popover `+0.06`, hover `+0.08`)
-  with `0 0 0 1px oklch(1 0 0 / 0.08), inset 0 1px 0 oklch(1 0 0 / 0.08)`. No drop shadows on panels.
-* **Tactile controls:** primary buttons carry `inset 0 1px 0 var(--btn-rim)` and a vertical tonal fill whose top
-  is 6% brighter via `color-mix(in oklch, ...)`. `:active` sinks `translateY(1px)` in `90ms` with a constant
-  shadow list length. No scale on press. Every `:hover` lives inside `@media (hover: hover) and (pointer: fine)`.
-* **Optical spacing:** leading icon buttons trim 2px from the icon side. Related controls sit `6px to 12px` apart,
-  major groups `20px to 24px`.
-* **Motion:** `140ms to 200ms cubic-bezier(0.23, 1, 0.32, 1)` on named properties only (`transform`, `opacity`,
-  `box-shadow`, `background-color`, `border-color`, `color`). Tab switches never fade. `prefers-reduced-motion`
-  collapses all motion.
+### Light, default: Archival Vault
 
-### 3.2 Optical glass: chrome only
-
-**Glass is chrome, reading stays matte.** The `.glass` material applies to exactly three places:
-
-1. The sticky slate command bar (`.glass-chrome`).
-2. Floating layers: the **Audit & Lab** popover, the **90 Second Guided Tour** dialog, and the **Eval Status**
-   drawer (`.glass-float`). Their reading content sits on matte inset or panel surfaces inside, never on a second
-   glass layer.
-3. Nothing else. Tables, policy diffs, logs, payload editors, forms, and the receipt ledger are always matte.
-
-| Layer | Light | Dark |
+| Token | Hex | Role |
 | :--- | :--- | :--- |
-| Chrome tint | `oklch(0.985 0.004 230 / 0.82)` | `oklch(0.162 0.013 242 / 0.78)` |
-| Popover tint | `oklch(0.992 0.003 230 / 0.86)` | `oklch(0.192 0.014 242 / 0.80)` |
-| Filter | `blur(16px) saturate(175%)` (with `-webkit-` prefix) | same |
-| Specular rim | `inset 0 1px 0 oklch(1 0 0 / 0.85)` + `inset 0 -1px 0` slate `/ 0.10` | `oklch(1 0 0 / 0.10)` + obsidian `/ 0.6` |
-| Sheen | `linear-gradient(180deg, oklch(1 0 0 / 0.24) 0%, transparent 55%)` | `oklch(1 0 0 / 0.06)` |
-| Ambient wash | `radial-gradient(ellipse 80% 220px at 50% -40px, oklch(0.62 0.12 158 / 0.05), transparent 72%)` | emerald `/ 0.06` |
+| `--bg` | `#FAFBFA` | Page and proof canvas |
+| `--rail` | `#EFF2F1` | Folder rail |
+| `--surface` | `#FFFFFF` | Inspector drawer, editors, popovers |
+| `--ink` | `#11181C` | Primary text |
+| `--muted` | `#4F5B62` | Secondary text, metadata |
+| `--rule` | `#D6DDDC` | 1px hairlines and separators |
+| `--accent` | `#1B4BD6` | Vault cobalt: primary action, links, focus ring |
+| `--on-accent` | `#FFFFFF` | Text on accent |
+| `--proof-hl` | `#FEF08A` | Flat proof highlight (winning statement), with `#11181C` ink |
+| `--deny` | `#B42318` | `EXPLICIT_DENY`, blocked rules |
+| `--allow` | `#067647` | `ALLOW`, passing controls |
+| `--warn` | `#9A3412` | `INDETERMINATE`, stale evidence |
 
-The tint alphas keep slate ink above `4.5:1` over any scrolled content. Under `prefers-reduced-transparency: reduce`,
-`prefers-contrast: more`, or a browser without `backdrop-filter`, every glass layer switches to opaque
-`--surface-chrome-solid` with `backdrop-filter: none`.
+### Dark: Obsidian Vault
 
-## 4. Layout
+| Token | Hex | Role |
+| :--- | :--- | :--- |
+| `--bg` | `#0D1114` | Page and proof canvas |
+| `--rail` | `#141A1F` | Folder rail |
+| `--surface` | `#1A2229` | Inspector drawer, editors, popovers |
+| `--ink` | `#E6EDF3` | Primary text |
+| `--muted` | `#9BA8B4` | Secondary text, metadata |
+| `--rule` | `#2A353F` | 1px hairlines and separators |
+| `--accent` | `#79A8FF` | Primary action, links, focus ring |
+| `--on-accent` | `#0D1114` | Text on accent |
+| `--proof-hl` | `#3B3414` | Flat proof highlight, with `#E6EDF3` ink |
+| `--deny` | `#FCA5A5` | `EXPLICIT_DENY`, blocked rules |
+| `--allow` | `#6EE7B7` | `ALLOW`, passing controls |
+| `--warn` | `#FCD34D` | `INDETERMINATE`, stale evidence |
 
-1. **Command strip:** Shield mark + `AegisJIT`, workspace selector, quick search trigger (`/`), one quiet
-   **Audit & Lab** popover (90s Guided Tour, Eval Status, Reset Workspace, seed and engine status), theme toggle.
-2. **Numbered view rail:** `01 Entitlement Graph`, `02 JIT Approval Desk`, `03 Connector Debugger`,
-   `04 Crosswalk & Evidence`, `05 Architecture`.
-   On phones the five views form a concentric segmented track (6px track, 2px padding, 4px segments) whose
-   active segment is a raised matte key with a specular top edge.
-3. **Security posture ledger:** one hairline-divided strip (Identities, Entitlements, Wildcard Grants, Standing
-   Admins, Terminated Active, Drift Findings). Nonzero risk cells carry a 2px left severity rule and filter the
-   identity list on click.
-4. **Split inspector:** dense list on the left, inspector on the right with a `0..100` hairline risk gauge,
-   2px square tags, and a side-by-side requested vs least-privilege policy diff.
+No gradients, no glow, no purple. A single accent per theme; status colors appear only on verdicts.
 
-## 5. Operator Workflows
+### 2.1 Measured contrast (WCAG 2.x relative luminance)
 
-* **Policy diff + artifacts:** every wildcard grant and JIT request renders removed (`-`, struck through, crimson
-  gutter rule) vs added (`+`, emerald gutter rule) actions, resource scoping, and TTL expiry, with `Copy Least-Privilege IAM JSON`, `Copy AWS CLI / Terraform Scope`,
-  and `Export Evidence Bundle JSON` (SHA-256 bundle hash, receipt link, framework mapping).
-* **Test Custom Policy Request:** pick any principal, type any scope and TTL minutes, and watch the deterministic
-  engine refuse with SOD/NIST/OWASP citations and a least-privilege replacement, or route to the bounded human gate.
-* **Connector remediation copy:** `Copy Fix Command / API Check` and `Copy Evidence Summary`.
-* **Keyboard:** `j` / `k` step identities, `/` focuses search (ignored while typing).
+Computed from the hex values above with the WCAG 2.2 formula, rounded to two decimals.
 
-## 6. Accessibility and Viewport Floor (`FLOOR = 0`)
+| Pair | Light | Dark | Requirement |
+| :--- | ---: | ---: | :--- |
+| ink on bg | 17.28 | 16.05 | 4.5 text |
+| ink on rail | 15.92 | 14.84 | 4.5 text |
+| ink on surface | 17.93 | 13.62 | 4.5 text |
+| muted on bg | 6.74 | 7.81 | 4.5 text |
+| muted on rail | 6.20 | 7.23 | 4.5 text |
+| muted on surface | 6.99 | 6.63 | 4.5 text |
+| accent on bg (links, focus ring) | 6.69 | 8.00 | 4.5 text, 3.0 UI |
+| accent on surface | 6.94 | 6.79 | 4.5 text |
+| on-accent on accent (primary button) | 6.94 | 8.00 | 4.5 text |
+| ink on proof-hl | 15.41 | 10.53 | 4.5 text |
+| muted on proof-hl | 6.00 | 5.13 | 4.5 text |
+| deny on bg | 6.34 | 9.99 | 4.5 text |
+| deny on surface | 6.57 | 8.48 | 4.5 text |
+| allow on bg | 5.49 | 12.44 | 4.5 text |
+| allow on surface | 5.69 | 10.56 | 4.5 text |
+| warn on bg | 7.04 | 13.15 | 4.5 text |
+| warn on surface | 7.31 | 11.16 | 4.5 text |
+| rule on bg | 1.33 | 1.52 | decorative only |
+| rule on surface | 1.38 | 1.29 | decorative only |
 
-WCAG 2.2 AA `>= 4.5:1` text and `>= 3:1` UI contrast in light and dark; `>= 44x44px` touch targets at
-`<= 768px`; zero horizontal overflow across `320x728`, `390x844`, `768x1024`, `1440x900`; zero clipped header
-controls; visible `:focus-visible` rings; full `prefers-reduced-motion` support; zero console errors.
+`--rule` is a decorative separator and never the only boundary of an interactive control. Inputs and buttons
+carry a `--muted` or `--accent` edge, both above 3:1 in each theme.
+
+## 3. Layout topology
+
+```text
++--------------+---------------------------------------------------------------+
+| folder rail  |  sticky "/" command bar  (glass)        [Block Wildcard] [...] |
+| 220px        +-------------------------------------------+-------------------+
+|              |                                           |                   |
+| Access Risk  |      68ch proof monograph canvas          |  Inspector drawer |
+|  Ledger      |                                           |  (slide-over,     |
+| JIT Approval |      RULE SOD-001  theorem block          |   frosted header) |
+|  Desk        |      verdict, trace, least-privilege diff |                   |
+| Policy and   |                                           |                   |
+|  SoD Eval.   |                                           |                   |
+| Connector    |                                           |                   |
+|  Drift       |                                           |                   |
+| OSCAL Evid.  |                                           |                   |
+|  Packs       |                                           |                   |
+|              |                                           |                   |
+| [Audit       |                                           |                   |
+|  Receipts]   |                                           |                   |
++--------------+-------------------------------------------+-------------------+
+```
+
+1. **Folder rail (pinned left, 220px, collapsible).** Workspace preset selector at the top, then five
+   folders: Access Risk Ledger, JIT Approval Desk, Policy and SoD Evaluator, Connector Drift, OSCAL Evidence
+   Packs. The Audit Receipts seal sits at the bottom and shows chain status and head hash. No top tab bar.
+   Folder switching is instant (`0ms`); there is no cross-fade.
+2. **Sticky `/` command bar.** Pressing `/` focuses the filter for identities, policies, and connectors. The
+   right side holds the cobalt golden-path action `Block Wildcard *:* -> Scope 1h JIT`, `Verify Chain`,
+   `Export Signed ZIP`, and the `⋯` utility popover (Reset Demo, Export State, Import State, theme).
+3. **Proof monograph canvas.** Prose and ledgers are capped at `68ch`. Tables use 1px `--rule` hairlines and
+   whitespace, never nested cards.
+4. **Theorem blocks for SOD-001 to SOD-006.** Modeled on IACR monograph typesetting: a `2px` solid left rule
+   in `--ink`, a small-caps label (`RULE SOD-001`), the invariant in body text, and the matched evidence in Fira
+   Code. The winning statement gets a flat `--proof-hl` background with no border radius and no shadow.
+5. **Inspector drawer (slide-over right).** Opens from any identity, rule, or connector. Shows the
+   least-privilege diff (`- *:*` against the scoped replacement), the `Policy -> Sid -> matched pattern` path,
+   and copyable JSON, AWS CLI, and Terraform blocks.
+6. **`COPIED` margin annotation.** Copying a policy or digest prints a small-caps `COPIED` note in the right
+   margin beside the copied line for 1.6s. No toast, no snackbar.
+7. **Honest footer.** Plain DOM text: runs locally in your browser, synthetic seed 20261207, state persists in
+   this browser profile until reset or evicted, full FastAPI + PostgreSQL 16 stack in the repo.
+
+## 4. Material and geometry
+
+- **Glass is chrome only.** The sticky command bar, the drawer header, and the utility popover use
+  `backdrop-filter: blur(16px) saturate(170%)` (with the `-webkit-` prefix) over a tinted `--surface` at high
+  alpha and a 1px top rim. Nothing else is glass: tables, editors, diffs, receipts, and theorem blocks are
+  matte. No glass on glass.
+- **Matte fallback.** Under `prefers-reduced-transparency: reduce`, `prefers-contrast: more`, or a browser
+  without `backdrop-filter`, every glass layer switches to opaque `--surface` with `backdrop-filter: none`.
+- **Chamfered corners.** Controls and panels use a `4px` chamfer (`corner-shape: bevel` with `border-radius: 4px`);
+  engines without `corner-shape` render a plain 4px radius. No pills.
+- **Shadows.** Light mode uses a 1px `--rule` ring and at most one low, ink-tinted shadow on floating layers.
+  Dark mode uses surface steps instead of drop shadows.
+
+## 5. Motion
+
+- `150ms cubic-bezier(0.23, 1, 0.32, 1)` on named properties only (`translate`, `opacity`,
+  `background-color`, `border-color`, `color`). Never `transition: all`.
+- Drawer slide-over and popover open use the same curve. Folder switching is `0ms`.
+- `:active` on buttons sinks 1px. No scale on press. Hover styles live inside
+  `@media (hover: hover) and (pointer: fine)`.
+- `prefers-reduced-motion: reduce` removes all motion; state changes still happen instantly.
+- No pulsing status dots. A status lamp lights only for a live, mutable state.
+
+## 6. Accessibility floor
+
+- WCAG 2.2 AA: text at or above 4.5:1 and UI at or above 3:1 in both themes (see 2.1).
+- Targets at least 24x24px on desktop and 44x44px at 768px and below.
+- Verdict regions use `aria-live="polite"`; parse failures render `role="alert"`.
+- Editors bind `onInput`, with `spellcheck={false}` and `autoComplete="off"`.
+- The sticky command bar never covers a focused element (`scroll-margin-top` on focus targets).
+- Layout uses `100svh`; zero horizontal overflow at 360x800, 390x844, and 1440x900.

@@ -1,0 +1,33 @@
+name: Live demo link check
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-demo:
+    name: Logged-out HTTP 200
+    runs-on: ubuntu-latest
+    env:
+      DEMO_URL: https://aegisjit.netlify.app/
+    steps:
+      - name: Probe the live demo
+        run: |
+          set -euo pipefail
+          headers=$(mktemp)
+          result=$(curl -sS -o /dev/null -D "$headers" --max-time 30 \
+            -w '%{http_code} %{redirect_url}' "$DEMO_URL")
+          code=${result%% *}
+          redirect=${result#* }
+          [ "$redirect" = "$result" ] && redirect=""
+          echo "status=$code redirect=${redirect:-none}"
+          if [ "$code" != "200" ]; then echo "expected HTTP 200, got $code"; exit 1; fi
+          if [ -n "$redirect" ]; then echo "unexpected redirect to $redirect"; exit 1; fi
+          if grep -i '^x-robots-tag:' "$headers" | grep -qi 'noindex'; then
+            echo "X-Robots-Tag noindex is set"; exit 1
+          fi
+          echo "live demo reachable"

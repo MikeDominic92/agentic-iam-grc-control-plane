@@ -1,11 +1,9 @@
 {
   "id": "mozilla-grc-control-plane",
   "name": "Enterprise Security GRC",
-  "archetype": "Enterprise Security GRC (Mozilla / Torq / Pearl)",
+  "archetype": "Enterprise Security GRC",
   "target_companies": [
-    "Mozilla",
-    "Torq",
-    "Pearl"
+    "Enterprise security and GRC teams"
   ],
   "tagline": "Continuous SOC 2, ISO 42001, and EU AI Act crosswalk with cloud least-privilege posture in one view.",
   "primary_workflow": "Standing admin SOC 2 CC6.1 drift, ISO 42001 plus EU AI Act evidence gap, CSPM least-privilege remediation.",

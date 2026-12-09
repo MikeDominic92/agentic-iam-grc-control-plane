@@ -1,219 +1,76 @@
-/* Tailwind's theme layer is declared first so semantic tokens (fonts, radii) always win over its defaults. */
-@layer theme, tokens, base, materials, components, layouts, responsive, a11y, utilities;
-
 /*
- * AegisJIT semantic tokens. Mirrors tokens.json (W3C DTCG) one to one.
- * Cool ash-slate security surface, deep forest-emerald accent, crimson risk.
- * Every color in the app resolves to one of these custom properties.
- * Glass is chrome, reading stays matte.
+ * AegisJIT: Cryptographic Vault Monograph and Risk Ledger.
+ * Light (default) is the Archival Vault sheet; dark is the Obsidian Vault. Every text pair here is
+ * WCAG 2.2 AA (>= 4.5:1); see DESIGN.md for the computed ratios.
  */
-@layer tokens {
-  :root,
-  [data-theme="light"] {
-    color-scheme: light;
-    /* Surfaces */
-    --surface-canvas: oklch(0.968 0.005 230);
-    --surface-card: oklch(0.996 0.002 230);
-    --surface-inset: oklch(0.945 0.006 230);
-    --surface-chrome: oklch(0.996 0.002 230);
-    --surface-popover: oklch(0.998 0.002 230);
-    --surface-hover: oklch(0.955 0.006 230);
-    /* Optical glass: chrome only. Reading surfaces stay matte. */
-    --surface-chrome-glass: oklch(0.985 0.004 230 / 0.82);
-    --surface-popover-glass: oklch(0.992 0.003 230 / 0.86);
-    --surface-chrome-solid: oklch(0.992 0.003 230);
-    --glass-edge: oklch(0.42 0.02 225 / 0.14);
-    --glass-rim-hi: oklch(1 0 0 / 0.85);
-    --glass-rim-lo: oklch(0.42 0.03 205 / 0.10);
-    --glass-sheen: oklch(1 0 0 / 0.24);
-    --glass-filter: blur(16px) saturate(175%);
-    /* Top of viewport emerald luminance wash (hue 158, 5%). */
-    --ambient-wash: oklch(0.62 0.12 158 / 0.05);
-    /* Ink */
-    --ink-primary: oklch(0.175 0.015 240);
-    --ink-secondary: oklch(0.395 0.016 240);
-    --ink-muted: oklch(0.465 0.014 240);
-    --ink-on-accent: oklch(0.995 0.002 230);
-    /* Hairlines */
-    --border-subtle: oklch(0.865 0.009 230);
-    --border-strong: oklch(0.735 0.012 235);
-    --border-control: oklch(0.585 0.014 238);
-    --border-rim: oklch(1 0 0 / 0);
-    /* Forest emerald accent */
-    --accent-primary: oklch(0.425 0.125 158);
-    --accent-primary-hover: oklch(0.365 0.115 158);
-    --accent-primary-soft: oklch(0.945 0.028 158);
-    --accent-ink: oklch(0.425 0.125 158);
-    --accent-solid: oklch(0.425 0.125 158);
-    --accent-solid-hover: oklch(0.365 0.115 158);
-    --accent-focus-ring: oklch(0.485 0.14 158);
-    /* Status */
-    --status-pass-fg: oklch(0.415 0.105 155);
-    --status-pass-bg: oklch(0.95 0.03 155);
-    --status-warn-fg: oklch(0.47 0.105 68);
-    --status-warn-bg: oklch(0.958 0.042 85);
-    --status-block-fg: oklch(0.465 0.175 24);
-    --status-block-bg: oklch(0.955 0.022 24);
-    /* Elevation: translucent ring + slate tinted ambient shadow + specular top. Never pure black. */
-    --ring-subtle: oklch(0.36 0.025 222 / 0.12);
-    --shadow-tint-sm: oklch(0.34 0.035 205 / 0.10);
-    --shadow-tint-md: oklch(0.34 0.035 205 / 0.09);
-    --shadow-tint-lg: oklch(0.32 0.04 205 / 0.16);
-    --specular-top: oklch(1 0 0 / 0.9);
-    --btn-rim: oklch(1 0 0 / 0.24);
-    --shadow-card:
-      0 0 0 1px var(--ring-subtle),
-      0 1px 2px -1px var(--shadow-tint-sm),
-      0 4px 14px -4px var(--shadow-tint-md),
-      inset 0 1px 0 var(--specular-top);
-    --shadow-control: 0 1px 2px -1px var(--shadow-tint-sm), inset 0 1px 0 var(--specular-top);
-    --shadow-pill: 0 0 0 1px var(--ring-subtle), 0 1px 2px -1px var(--shadow-tint-sm), inset 0 1px 0 var(--specular-top);
-    --shadow-chrome: inset 0 1px 0 var(--glass-rim-hi), inset 0 -1px 0 var(--glass-rim-lo), 0 6px 20px -12px var(--shadow-tint-lg);
-    --shadow-popover:
-      inset 0 1px 0 var(--glass-rim-hi),
-      inset 0 -1px 0 var(--glass-rim-lo),
-      0 2px 6px -2px var(--shadow-tint-sm),
-      0 18px 40px -12px var(--shadow-tint-lg);
-    /* Type */
-    --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-    /* Angular instrument geometry */
-    --radius-sm: 2px;
-    --radius-md: 4px;
-    --radius-lg: 4px;
-    /* Concentric segmented track: outer = inner (4px) + padding (2px). */
-    --radius-track: 6px;
-    --track-pad: 2px;
-    /* Motion and hit area */
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    --dur-fast: 140ms;
-    --dur-base: 200ms;
-    --dur-press: 90ms;
-    --touch-min: 44px;
-  }
+@import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource-variable/ibm-plex-sans/wght.css';
+@import '@fontsource-variable/fira-code/wght.css';
 
-  [data-theme="dark"] {
-    color-scheme: dark;
-    --surface-canvas: oklch(0.132 0.012 242);
-    --surface-card: oklch(0.162 0.013 242);
-    --surface-inset: oklch(0.108 0.011 242);
-    --surface-chrome: oklch(0.162 0.013 242);
-    --surface-popover: oklch(0.192 0.014 242);
-    --surface-hover: oklch(0.212 0.014 242);
-    --surface-chrome-glass: oklch(0.162 0.013 242 / 0.78);
-    --surface-popover-glass: oklch(0.192 0.014 242 / 0.80);
-    --surface-chrome-solid: oklch(0.162 0.013 242);
-    --glass-edge: oklch(1 0 0 / 0.08);
-    --glass-rim-hi: oklch(1 0 0 / 0.10);
-    --glass-rim-lo: oklch(0.06 0.01 242 / 0.6);
-    --glass-sheen: oklch(1 0 0 / 0.06);
-    --ambient-wash: oklch(0.70 0.13 158 / 0.06);
-    --ink-primary: oklch(0.945 0.006 235);
-    --ink-secondary: oklch(0.79 0.012 238);
-    --ink-muted: oklch(0.70 0.012 238);
-    --ink-on-accent: oklch(0.995 0.002 230);
-    --border-subtle: oklch(0.275 0.014 242);
-    --border-strong: oklch(0.395 0.016 242);
-    --border-control: oklch(0.52 0.016 240);
-    --border-rim: oklch(1 0 0 / 0.08);
-    --accent-primary: oklch(0.70 0.135 158);
-    --accent-primary-hover: oklch(0.76 0.13 158);
-    --accent-primary-soft: oklch(0.245 0.045 158);
-    --accent-ink: oklch(0.775 0.13 158);
-    --accent-solid: oklch(0.475 0.11 158);
-    --accent-solid-hover: oklch(0.43 0.105 158);
-    --accent-focus-ring: oklch(0.78 0.13 158);
-    --status-pass-fg: oklch(0.79 0.13 155);
-    --status-pass-bg: oklch(0.235 0.045 155);
-    --status-warn-fg: oklch(0.835 0.12 82);
-    --status-warn-bg: oklch(0.25 0.045 75);
-    --status-block-fg: oklch(0.775 0.135 24);
-    --status-block-bg: oklch(0.245 0.06 24);
-    /* Lightness ladder + 1px ring + 1px specular top rim. No muddy drop shadows on panels. */
-    --ring-subtle: oklch(1 0 0 / 0.08);
-    --shadow-tint-sm: oklch(0.06 0.01 242 / 0.5);
-    --shadow-tint-md: oklch(0.06 0.01 242 / 0.4);
-    --shadow-tint-lg: oklch(0.05 0.01 242 / 0.55);
-    --specular-top: oklch(1 0 0 / 0.08);
-    --btn-rim: oklch(1 0 0 / 0.18);
-    --shadow-card: 0 0 0 1px var(--ring-subtle), inset 0 1px 0 var(--specular-top);
-    --shadow-control: 0 1px 2px -1px var(--shadow-tint-sm), inset 0 1px 0 var(--specular-top);
-    --shadow-pill: 0 0 0 1px var(--ring-subtle), 0 1px 2px -1px var(--shadow-tint-sm), inset 0 1px 0 var(--specular-top);
-    --shadow-chrome: inset 0 1px 0 var(--glass-rim-hi), inset 0 -1px 0 var(--glass-rim-lo), 0 6px 20px -12px var(--shadow-tint-lg);
-    --shadow-popover:
-      inset 0 1px 0 var(--glass-rim-hi),
-      inset 0 -1px 0 var(--glass-rim-lo),
-      0 2px 6px -2px var(--shadow-tint-sm),
-      0 16px 40px var(--shadow-tint-lg);
-  }
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #fafbfa;
+  --rail: #eff2f1;
+  --surface: #ffffff;
+  --surface-solid: #fafbfa;
+  --ink: #11181c;
+  --muted: #4f5b62;
+  --rule: #d6dddc;
+  --rule-strong: #aab6b5;
+  --accent: #1b4bd6;
+  --on-accent: #ffffff;
+  --proof-hl: #fef08a;
+  --proof-ink: #11181c;
+  --deny: #b42318;
+  --allow: #067647;
+  --warn: #9a3412;
+  --accent-wash: color-mix(in oklch, var(--accent) 7%, var(--surface));
+  --deny-wash: color-mix(in oklch, var(--deny) 7%, var(--surface));
+  --allow-wash: color-mix(in oklch, var(--allow) 7%, var(--surface));
+  --warn-wash: color-mix(in oklch, var(--warn) 8%, var(--surface));
+  --glass-tint: color-mix(in oklch, var(--bg) 84%, transparent);
+  --glass-rim: oklch(1 0 0 / 0.75);
+  --scrim: color-mix(in oklch, var(--ink) 30%, transparent);
+  --lift: -20px 0 44px -26px rgb(17 24 28 / 0.28);
 }
 
-@layer materials {
-  /* Matte reading surface: ring + tinted ambient shadow + specular top (light), lightness ladder + rim (dark). */
-  .surface-matte {
-    background-color: var(--surface-card);
-    border: 1px solid transparent;
-    box-shadow: var(--shadow-card);
-  }
-  /*
-   * Optical glass. Chrome only: sticky command bar, floating popovers, dialogs and drawers.
-   * Never behind tables, logs, editors, or forms, and never nested inside another glass layer.
-   */
-  .glass {
-    background-color: var(--glass-tint, var(--surface-chrome-glass));
-    background-image: linear-gradient(180deg, var(--glass-sheen) 0%, transparent 55%);
-    -webkit-backdrop-filter: var(--glass-filter);
-    backdrop-filter: var(--glass-filter);
-  }
-  .glass-chrome {
-    --glass-tint: var(--surface-chrome-glass);
-    border-bottom: 1px solid var(--glass-edge);
-    box-shadow: var(--shadow-chrome);
-  }
-  .glass-float {
-    --glass-tint: var(--surface-popover-glass);
-    border: 1px solid var(--glass-edge);
-    box-shadow: var(--shadow-popover);
-  }
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
-  }
-  /* Accessibility fallback: opaque chrome when transparency is reduced, contrast is raised, or blur is unsupported. */
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .glass {
-      background-color: var(--surface-chrome-solid);
-      background-image: none;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-  }
-  @supports not ((-webkit-backdrop-filter: none) or (backdrop-filter: none)) {
-    .glass {
-      background-color: var(--surface-chrome-solid);
-    }
-  }
-  @media (prefers-contrast: more) {
-    .surface-matte,
-    .glass-float {
-      border-color: var(--border-strong);
-    }
-    .glass-chrome {
-      border-bottom-color: var(--border-strong);
-    }
-  }
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0d1114;
+  --rail: #141a1f;
+  --surface: #1a2229;
+  --surface-solid: #141a1f;
+  --ink: #e6edf3;
+  --muted: #9ba8b4;
+  --rule: #2a353f;
+  --rule-strong: #3d4b57;
+  --accent: #79a8ff;
+  --on-accent: #0d1114;
+  --proof-hl: #3b3414;
+  --proof-ink: #e6edf3;
+  --deny: #fca5a5;
+  --allow: #6ee7b7;
+  --warn: #fcd34d;
+  --accent-wash: color-mix(in oklch, var(--accent) 10%, var(--surface));
+  --deny-wash: color-mix(in oklch, var(--deny) 9%, var(--surface));
+  --allow-wash: color-mix(in oklch, var(--allow) 8%, var(--surface));
+  --warn-wash: color-mix(in oklch, var(--warn) 8%, var(--surface));
+  --glass-tint: color-mix(in oklch, var(--bg) 76%, transparent);
+  --glass-rim: oklch(1 0 0 / 0.08);
+  --scrim: oklch(0 0 0 / 0.55);
+  --lift: none;
 }
 
-@layer a11y {
-  :focus-visible {
-    outline: 2px solid var(--accent-focus-ring);
-    outline-offset: 2px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
-  }
+:root {
+  --font-display: 'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans Variable', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Fira Code Variable', 'Fira Code', ui-monospace, monospace;
+  --bar-h: 56px;
+  --rail-w: 220px;
+  --rail-w-collapsed: 64px;
+  --measure: 68ch;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur: 150ms;
+  --chamfer: 4px;
 }

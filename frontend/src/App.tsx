@@ -1,98 +1,124 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Tabs } from '@base-ui/react/tabs';
-import { Popover } from '@base-ui/react/popover';
-import { Check, ChevronDown, ClipboardCheck, Compass, FlaskConical, Moon, RotateCcw, Search, Sun } from 'lucide-react';
-import { api, detectApiMode, type ApiMode } from './api/client';
-import type {
-  ConnectorsResponse,
-  CrosswalkResponse,
-  EvalsResponse,
-  HealthResponse,
-  IdentitiesResponse,
-  Profile,
-  ReceiptsVerifyResponse,
-} from './api/types';
-import { AppContext, type AppState, type Focus } from './state';
-import { TABS, initialTab, initialTheme, readParam, writeParams, type TabId, type Theme } from './lib/url';
-import { ShieldEmblem } from './components/ShieldEmblem';
-import { GuidedTourDialog } from './components/GuidedTourDialog';
-import { EvalDrawer } from './components/EvalDrawer';
-import { AtAGlance } from './components/AtAGlance';
-import { EntitlementsView } from './views/EntitlementsView';
-import { JitDeskView } from './views/JitDeskView';
-import { ConnectorsView } from './views/ConnectorsView';
-import { CrosswalkView } from './views/CrosswalkView';
-import { ArchitectureView } from './views/ArchitectureView';
-
-const TAB_META: Record<TabId, { label: string; num: string }> = {
-  entitlements: { label: 'Access Risk Map', num: '01' },
-  jit: { label: 'Safe Access Requests', num: '02' },
-  connectors: { label: 'App Connections', num: '03' },
-  crosswalk: { label: 'Audit Proof', num: '04' },
-  architecture: { label: 'How It Works', num: '05' },
-};
+import { api, detectApiMode, onEngineMutation, type ApiMode } from './api/client';
+import { resetEngine, restoreEngine, snapshotEngine } from './api/mockEngine';
+import type { ConnectorsResponse, CrosswalkResponse, EvalsResponse, HealthResponse, IdentitiesResponse, Profile, ReceiptsVerifyResponse } from './api/types';
+import { AppContext, provenanceText, type AppState, type Focus, type InspectorSubject, type OktaWorkbench, type RemediationState, type Workbench } from './state';
+import { FOLDER_LABEL, initialTheme, initialView, readParam, writeParams, type Theme, type ViewId } from './lib/url';
+import { LAYER_ORDER, SEED_AS_OF, WILDCARD_IDENTITY_POLICY, evaluateWorkbench, seedWorkbench, type IamWorkbench, type LayerId } from './lib/iamEvaluator';
+import { SEED_OKTA, SEED_PAIRS, evaluateSod } from './lib/oktaSod';
+import { buildEvidenceBundle, downloadBytes, forgetSigningKey, type EvidenceBundle } from './lib/evidenceZip';
+import { SEED, broadcast, idbGet, idbPut, onStorageMode, onSync, readLocal, storageMode, wipeAll, writeLocal } from './lib/storage';
+import { downloadText } from './lib/format';
+import { CommandBar, NavDrawer, RailContent } from './components/Chrome';
+import { Inspector } from './components/Inspector';
+import { EvalStatus, Walkthrough } from './components/Dialogs';
+import { AccessRiskLedger } from './views/AccessRiskLedger';
+import { JitDesk } from './views/JitDesk';
+import { Evaluator } from './views/Evaluator';
+import { ConnectorDrift } from './views/ConnectorDrift';
+import { EvidencePacks } from './views/EvidencePacks';
+import { AuditProof } from './views/AuditProof';
 
 const DEFAULT_PROFILE = 'conductorone-agentic-iga';
+const FOOTER = 'Runs locally in your browser. Synthetic seed 20261207. State persists in this browser profile until reset or evicted. Full FastAPI and PostgreSQL 16 stack in repo.';
+
+const seedWorkbenchState = (): Workbench => ({ iam: seedWorkbench(), okta: { directory: SEED_OKTA, pairs: SEED_PAIRS }, savedAt: 0 });
+
+function isObj(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** Runtime validation for anything read back from storage or an imported file. */
+function validWorkbench(raw: unknown): Workbench | null {
+  if (!isObj(raw) || !isObj(raw.iam) || !isObj(raw.okta)) return null;
+  const iam = raw.iam as Record<string, unknown>;
+  if (!isObj(iam.layers) || !isObj(iam.tuple)) return null;
+  const layers = {} as IamWorkbench['layers'];
+  for (const id of LAYER_ORDER) {
+    const l = (iam.layers as Record<string, unknown>)[id];
+    if (!isObj(l) || typeof l.text !== 'string' || typeof l.enabled !== 'boolean') return null;
+    layers[id as LayerId] = { id: id as LayerId, text: l.text, enabled: id === 'identity' ? true : l.enabled };
+  }
+  const t = iam.tuple as Record<string, unknown>;
+  const keys = ['principalArn', 'action', 'resource', 'contextJson', 'durationHours', 'approverId'] as const;
+  if (!keys.every((k) => typeof t[k] === 'string')) return null;
+  const status = t.principalStatus === 'suspended' || t.principalStatus === 'terminated' ? t.principalStatus : 'active';
+  const okta = raw.okta as Record<string, unknown>;
+  if (typeof okta.directory !== 'string' || typeof okta.pairs !== 'string') return null;
+  return {
+    iam: { layers, tuple: { ...(Object.fromEntries(keys.map((k) => [k, t[k] as string])) as Omit<IamWorkbench['tuple'], 'principalStatus'>), principalStatus: status } },
+    okta: { directory: okta.directory, pairs: okta.pairs },
+    savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : 0,
+  };
+}
+
+function validRemediation(raw: unknown): Record<string, RemediationState> {
+  const out: Record<string, RemediationState> = {};
+  if (!isObj(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) if (v === 'open' || v === 'fix-applied' || v === 'risk-accepted') out[k] = v;
+  return out;
+}
 
 export function App() {
-  const [exportCard] = useState(() => readParam('export') === 'card');
-  const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [tab, setTab] = useState<TabId>(() => (exportCard ? 'architecture' : initialTab()));
+  const local = useMemo(readLocal, []);
+  const [theme, setTheme] = useState<Theme>(() => {
+    const q = readParam('theme') ?? readParam('mode');
+    if (q === 'light' || q === 'dark') return q;
+    return local.theme ?? initialTheme();
+  });
+  const [railCollapsed, setRailCollapsed] = useState<boolean>(local.railCollapsed ?? false);
+  const [view, setView] = useState<ViewId>(initialView);
+  const [profileId, setProfileId] = useState<string>(() => readParam('profile') ?? DEFAULT_PROFILE);
   const [apiMode, setApiMode] = useState<ApiMode | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [profileId, setProfileId] = useState<string>(() => readParam('profile') ?? DEFAULT_PROFILE);
-  const [loadedProfile, setLoadedProfile] = useState<string | null>(null);
   const [identities, setIdentities] = useState<IdentitiesResponse | null>(null);
   const [connectors, setConnectors] = useState<ConnectorsResponse | null>(null);
   const [crosswalk, setCrosswalk] = useState<CrosswalkResponse | null>(null);
   const [evals, setEvals] = useState<EvalsResponse | null>(null);
   const [receipts, setReceipts] = useState<ReceiptsVerifyResponse | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [loadedProfile, setLoadedProfile] = useState<string | null>(null);
   const [focus, setFocus] = useState<Focus>({ nonce: 0 });
-  const [tourOpen, setTourOpen] = useState(false);
-  const [evalsOpen, setEvalsOpen] = useState(false);
-  const [resetState, setResetState] = useState<'idle' | 'busy' | 'done'>('idle');
-  const [statusMsg, setStatusMsg] = useState('');
-  const [labOpen, setLabOpen] = useState(false);
-  const [searchNonce, setSearchNonce] = useState(0);
-  const loadSeq = useRef(0);
+  const [filter, setFilter] = useState('');
+  const [inspector, setInspector] = useState<InspectorSubject | null>(null);
+  const [workbench, setWorkbench] = useState<Workbench>(() => validWorkbench(local.workbench) ?? seedWorkbenchState());
+  const [remediation, setRemediationMap] = useState<Record<string, RemediationState>>(() => validRemediation(local.remediation));
+  const [booted, setBooted] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [walkOpen, setWalkOpen] = useState(false);
+  const [evalOpen, setEvalOpen] = useState(false);
+  const [status, setStatus] = useState('');
+  const [savedReceipts, setSavedReceipts] = useState<number | null>(null);
+  const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
+  const [zip, setZip] = useState<EvidenceBundle | null>(null);
+  const [zipBusy, setZipBusy] = useState(false);
+  const [zipError, setZipError] = useState('');
+  const [freshSeq, setFreshSeq] = useState<number | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [storageLabel, setStorageLabel] = useState(storageMode() === 'persistent' ? 'IndexedDB + localStorage' : 'memory only');
+  const filterRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
   const profileRef = useRef(profileId);
   profileRef.current = profileId;
+  const loadSeq = useRef(0);
+  const wbTimer = useRef<number | undefined>(undefined);
 
-  /* Theme ------------------------------------------------------------ */
+  const say = useCallback((msg: string) => setStatus(msg), []);
+
+  /* Theme and rail preferences -------------------------------------- */
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    writeLocal({ theme });
   }, [theme]);
-
-  /* Bootstrap -------------------------------------------------------- */
   useEffect(() => {
-    let alive = true;
-    void (async () => {
-      const mode = await detectApiMode();
-      if (!alive) return;
-      setApiMode(mode);
-      const [p, e, r, h] = await Promise.allSettled([api.profiles(), api.evals(), api.verifyReceipts(), api.health()]);
-      if (!alive) return;
-      if (p.status === 'fulfilled') {
-        setProfiles(p.value.profiles);
-        const requested = readParam('profile');
-        const valid = p.value.profiles.some((x) => x.id === requested);
-        if (!valid) {
-          const fallback = p.value.default_profile || DEFAULT_PROFILE;
-          setProfileId(fallback);
-          if (requested) writeParams({ profile: fallback });
-        }
-      }
-      if (e.status === 'fulfilled') setEvals(e.value);
-      if (r.status === 'fulfilled') setReceipts(r.value);
-      if (h.status === 'fulfilled') setHealth(h.value);
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
+    writeLocal({ railCollapsed });
+  }, [railCollapsed]);
+  useEffect(() => onStorageMode((m, reason) => {
+    setStorageLabel(m === 'persistent' ? 'IndexedDB + localStorage' : 'memory only');
+    setStatus(reason);
+  }), []);
 
-  /* Profile data ----------------------------------------------------- */
+  /* Data loading ----------------------------------------------------- */
   const loadProfile = useCallback(async (id: string) => {
     const seq = ++loadSeq.current;
     const [i, c, x] = await Promise.allSettled([api.identities(id), api.connectors(id), api.crosswalk(id)]);
@@ -102,21 +128,10 @@ export function App() {
     if (x.status === 'fulfilled') setCrosswalk(x.value);
     const prof = i.status === 'fulfilled' ? i.value.profile : null;
     if (prof?.focus) {
-      setFocus((f) => ({
-        identityId: prof.focus.identity_id,
-        requestId: prof.focus.request_id,
-        logId: prof.focus.log_id,
-        controlId: prof.focus.control_id,
-        nonce: f.nonce + 1,
-      }));
+      setFocus((f) => ({ identityId: prof.focus.identity_id, requestId: prof.focus.request_id, logId: prof.focus.log_id, controlId: prof.focus.control_id, nonce: f.nonce + 1 }));
     }
     setLoadedProfile(id);
   }, []);
-
-  useEffect(() => {
-    if (!apiMode) return;
-    void loadProfile(profileId);
-  }, [apiMode, profileId, loadProfile]);
 
   const refresh = useCallback<AppState['refresh']>(async (parts = ['identities', 'crosswalk', 'receipts', 'health']) => {
     const id = profileRef.current;
@@ -128,289 +143,433 @@ export function App() {
     await Promise.allSettled(jobs);
   }, []);
 
-  /* Navigation ------------------------------------------------------- */
-  const changeTab = useCallback((next: TabId) => {
-    setTab(next);
-    writeParams({ tab: next });
+  const reloadAll = useCallback(async () => {
+    await Promise.allSettled([loadProfile(profileRef.current), refresh(['receipts', 'health'])]);
+  }, [loadProfile, refresh]);
+
+  /* Boot: hydrate the vault from IndexedDB before the first data load. */
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const [snap, wb, rem] = await Promise.all([idbGet<unknown>('engine'), idbGet<unknown>('workbench'), idbGet<unknown>('remediation')]);
+      if (!alive) return;
+      if (snap) restoreEngine(snap);
+      const storedWb = validWorkbench(wb);
+      if (storedWb) setWorkbench((cur) => (storedWb.savedAt >= cur.savedAt ? storedWb : cur));
+      if (rem) setRemediationMap((cur) => ({ ...validRemediation(rem), ...cur }));
+      const mode = await detectApiMode();
+      if (!alive) return;
+      setApiMode(mode);
+      const [p, e, r, h] = await Promise.allSettled([api.profiles(), api.evals(), api.verifyReceipts(), api.health()]);
+      if (!alive) return;
+      if (p.status === 'fulfilled') {
+        setProfiles(p.value.profiles);
+        const requested = readParam('profile');
+        if (!p.value.profiles.some((x) => x.id === requested)) {
+          setProfileId(DEFAULT_PROFILE);
+          if (requested) writeParams({ profile: DEFAULT_PROFILE });
+        }
+      }
+      if (e.status === 'fulfilled') setEvals(e.value);
+      if (r.status === 'fulfilled') {
+        setReceipts(r.value);
+        setSavedReceipts(r.value.count);
+      }
+      if (h.status === 'fulfilled') setHealth(h.value);
+      setBooted(true);
+    })();
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  const goTo = useCallback<AppState['goTo']>(
-    (next, f) => {
-      if (f) setFocus((prev) => ({ ...prev, ...f, nonce: prev.nonce + 1 }));
-      changeTab(next);
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    },
-    [changeTab],
+  useEffect(() => {
+    if (booted) void loadProfile(profileId);
+  }, [booted, profileId, loadProfile]);
+
+  /* Persist every engine mutation (JIT queue + receipt chain) with strict durability. */
+  useEffect(
+    () =>
+      onEngineMutation(() => {
+        const snap = snapshotEngine();
+        void idbPut('engine', snap).then((ok) => {
+          if (ok) setSavedReceipts(snap.receipts.length);
+          broadcast('update');
+        });
+      }),
+    [],
   );
 
-  const requestSearch = useCallback(() => {
-    changeTab('entitlements');
-    setSearchNonce((n) => n + 1);
-  }, [changeTab]);
+  /* Persist workbench edits: localStorage at once, IndexedDB shortly after. */
+  const persistWorkbench = useCallback((wb: Workbench) => {
+    writeLocal({ workbench: wb });
+    window.clearTimeout(wbTimer.current);
+    wbTimer.current = window.setTimeout(() => void idbPut('workbench', wb), 150);
+  }, []);
 
-  /* Global shortcut: '/' jumps to identity search unless the operator is already typing. */
+  const updateIam = useCallback(
+    (fn: (w: IamWorkbench) => IamWorkbench) => {
+      setWorkbench((cur) => {
+        const next = { ...cur, iam: fn(cur.iam), savedAt: Date.now() };
+        persistWorkbench(next);
+        return next;
+      });
+    },
+    [persistWorkbench],
+  );
+
+  const updateOkta = useCallback(
+    (patch: Partial<OktaWorkbench>) => {
+      setWorkbench((cur) => {
+        const next = { ...cur, okta: { ...cur.okta, ...patch }, savedAt: Date.now() };
+        persistWorkbench(next);
+        return next;
+      });
+    },
+    [persistWorkbench],
+  );
+
+  const setRemediation = useCallback((logId: string, state: RemediationState) => {
+    setRemediationMap((cur) => {
+      const next = { ...cur, [logId]: state };
+      writeLocal({ remediation: next });
+      void idbPut('remediation', next);
+      return next;
+    });
+  }, []);
+
+  /* Cross-tab sync --------------------------------------------------- */
+  const applySeedLocally = useCallback(() => {
+    window.clearTimeout(wbTimer.current);
+    resetEngine();
+    forgetSigningKey();
+    setWorkbench(seedWorkbenchState());
+    setRemediationMap({});
+    setZip(null);
+    setFreshSeq(null);
+    setVerifiedAt(null);
+  }, []);
+
+  useEffect(
+    () =>
+      onSync(async (m) => {
+        if (m.type === 'reset') {
+          applySeedLocally();
+          setStatus('Another tab reset the demo to seed 20261207.');
+        } else {
+          const [snap, wb, rem] = await Promise.all([idbGet<unknown>('engine'), idbGet<unknown>('workbench'), idbGet<unknown>('remediation')]);
+          if (snap) restoreEngine(snap);
+          const v = validWorkbench(wb);
+          if (v) setWorkbench(v);
+          setRemediationMap(validRemediation(rem));
+        }
+        await reloadAll();
+      }),
+    [applySeedLocally, reloadAll],
+  );
+
+  /* Derived engines -------------------------------------------------- */
+  const evaluation = useMemo(() => evaluateWorkbench(workbench.iam), [workbench.iam]);
+  const sod = useMemo(() => evaluateSod(workbench.okta.directory, workbench.okta.pairs), [workbench.okta]);
+
+  /* Navigation ------------------------------------------------------- */
+  const goTo = useCallback<AppState['goTo']>((next, f) => {
+    if (f) setFocus((prev) => ({ ...prev, ...f, nonce: prev.nonce + 1 }));
+    setView(next);
+    setFilter('');
+    writeParams({ tab: next === 'entitlements' ? null : next });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
   useEffect(() => {
-    if (exportCard) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       if (document.querySelector('[role="dialog"]')) return;
       e.preventDefault();
-      requestSearch();
+      filterRef.current?.focus();
+      filterRef.current?.select();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [exportCard, requestSearch]);
+  }, []);
 
-  const onProfileChange = (id: string) => {
+  const onProfile = (id: string) => {
     setProfileId(id);
     writeParams({ profile: id });
   };
 
-  const toggleTheme = () => {
-    const next: Theme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    writeParams({ theme: next });
-  };
+  /* Actions ---------------------------------------------------------- */
+  const verifyChain = useCallback(async () => {
+    const r = await api.verifyReceipts();
+    setReceipts(r);
+    setVerifiedAt(r.verified_at);
+    setStatus(`Recomputed ${r.count} receipts from the 64-zero genesis: ${r.valid ? 'VERIFIED' : 'BROKEN'}. Head ${r.head_hash.slice(0, 16)}.`);
+  }, []);
 
-  const onReset = async () => {
-    setResetState('busy');
+  const exportZip = useCallback(async (): Promise<EvidenceBundle | null> => {
+    setZipBusy(true);
+    setZipError('');
     try {
-      const res = await api.reset();
-      await Promise.allSettled([loadProfile(profileRef.current), refresh(['receipts', 'health'])]);
-      setResetState('done');
-      setStatusMsg(`Workspace reset to seed ${res.seed}. Receipt chain ${res.receipt_chain.valid ? 'VALID' : 'INVALID'} with ${res.receipt_chain.count} receipts.`);
-      window.setTimeout(() => setResetState('idle'), 2400);
-    } catch {
-      setResetState('idle');
-      setStatusMsg('Reset failed. The deterministic seed is unchanged.');
+      const chain = await api.verifyReceipts();
+      const cw = crosswalk ?? (await api.crosswalk(profileRef.current));
+      const ev = evaluateWorkbench(workbench.iam);
+      const sd = evaluateSod(workbench.okta.directory, workbench.okta.pairs);
+      let collected: string | null = null;
+      try {
+        const ctx = JSON.parse(workbench.iam.tuple.contextJson) as Record<string, unknown>;
+        collected = typeof ctx['aegis:EvidenceCollectedAt'] === 'string' ? (ctx['aegis:EvidenceCollectedAt'] as string) : null;
+      } catch {
+        collected = null;
+      }
+      const bundle = await buildEvidenceBundle({
+        profileId: profileRef.current,
+        asOf: cw.summary.as_of || SEED_AS_OF,
+        iamPolicy: {
+          layers: Object.fromEntries(LAYER_ORDER.map((id) => [id, { enabled: workbench.iam.layers[id].enabled, document: workbench.iam.layers[id].text }])),
+          tuple: workbench.iam.tuple,
+        },
+        oktaRules: { directory: workbench.okta.directory, toxic_pairs: workbench.okta.pairs },
+        evaluation: {
+          iam: {
+            verdict: ev.verdict,
+            aws_verdict: ev.awsVerdict,
+            decided_at_step: ev.decidedAtStep,
+            headline: ev.headline,
+            winning: ev.winning,
+            guardrails: ev.guardrails,
+            trace: ev.trace,
+            diagnostics: ev.diagnostics,
+            synthesis: ev.synthesis ? { actions: ev.synthesis.actions, resource: ev.synthesis.resource, policy: ev.synthesis.policyJson, not_before: ev.synthesis.notBefore, not_after: ev.synthesis.notAfter } : null,
+          },
+          sod: {
+            users: sd.users,
+            violations: sd.violations,
+            errors: sd.errors,
+            matrix: sd.rows.map((r) => ({ user: r.user.id, violations: r.violations, cells: r.cells.map((c) => ({ pair: c.pair.id, state: c.state })) })),
+          },
+        },
+        receiptChain: { valid: chain.valid, count: chain.count, head_hash: chain.head_hash, receipts: chain.receipts },
+        verdict: { verdict: ev.verdict, rules: ev.guardrails.map((g) => g.rule), provenance: provenanceText(ev.winning) },
+        controls: cw.controls.map((c) => ({
+          control_id: c.control_id,
+          oscal_id: c.oscal_id,
+          title: c.title,
+          status: c.status,
+          freshness: c.evidence.freshness,
+          collected_at: c.evidence.collected_at,
+          expires_at: c.evidence.expires_at,
+          mappings: c.mappings,
+        })),
+        evidenceCollectedAt: collected,
+      });
+      setZip(bundle);
+      downloadBytes(bundle.filename, bundle.bytes);
+      setStatus(`Signed ZIP exported (${bundle.alg}). SHA-256 ${bundle.zipSha256.slice(0, 16)}.`);
+      return bundle;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Export failed.';
+      setZipError(msg);
+      setStatus(`Signed ZIP export failed: ${msg}`);
+      return null;
+    } finally {
+      setZipBusy(false);
     }
-  };
+  }, [crosswalk, workbench]);
 
-  const profile = useMemo(
-    () => profiles.find((p) => p.id === profileId) ?? identities?.profile ?? null,
-    [profiles, profileId, identities],
+  const blockWildcard = useCallback(() => {
+    updateIam((w) => ({
+      ...w,
+      layers: { ...w.layers, identity: { ...w.layers.identity, enabled: true, text: WILDCARD_IDENTITY_POLICY } },
+      tuple: { ...w.tuple, durationHours: '1' },
+    }));
+    goTo('evaluator');
+    setInspector({ kind: 'evaluation' });
+    setStatus('Loaded *:* into the provisioning agent identity policy. Verdict EXPLICIT_DENY by SOD-001; a 1 hour scoped grant was synthesized.');
+  }, [updateIam, goTo]);
+
+  const onReset = useCallback(async () => {
+    setResetBusy(true);
+    try {
+      setInspector(null);
+      await wipeAll();
+      applySeedLocally();
+      const res = await api.reset();
+      broadcast('reset');
+      await reloadAll();
+      setSavedReceipts(res.receipt_chain.count);
+      setStatus(`Reset to seed ${SEED}. Receipt chain ${res.receipt_chain.valid ? 'VERIFIED' : 'BROKEN'} with ${res.receipt_chain.count} receipts; browser storage cleared.`);
+    } finally {
+      setResetBusy(false);
+    }
+  }, [applySeedLocally, reloadAll]);
+
+  const onExportState = useCallback(() => {
+    const payload = {
+      kind: 'aegisjit-state',
+      v: 1,
+      seed: SEED,
+      prefs: { theme, railCollapsed },
+      workbench,
+      remediation,
+      engine: snapshotEngine(),
+    };
+    downloadText('aegisjit-state.json', `${JSON.stringify(payload, null, 2)}\n`, 'application/json');
+    setStatus('State exported as aegisjit-state.json.');
+  }, [theme, railCollapsed, workbench, remediation]);
+
+  const onImportFile = useCallback(
+    async (file: File) => {
+      try {
+        if (file.size > 2_000_000) throw new Error('File is larger than 2 MB.');
+        const parsed: unknown = JSON.parse(await file.text());
+        if (!isObj(parsed) || parsed.kind !== 'aegisjit-state' || parsed.v !== 1 || parsed.seed !== SEED) throw new Error('Not an AegisJIT v1 state file for seed 20261207.');
+        const wb = validWorkbench(parsed.workbench);
+        if (!wb) throw new Error('Workbench section is malformed.');
+        if (!restoreEngine(parsed.engine)) throw new Error('Receipt chain in the file does not verify from genesis; nothing was imported.');
+        const next = { ...wb, savedAt: Date.now() };
+        setWorkbench(next);
+        persistWorkbench(next);
+        const rem = validRemediation(parsed.remediation);
+        setRemediationMap(rem);
+        writeLocal({ remediation: rem });
+        await Promise.all([idbPut('engine', snapshotEngine()), idbPut('remediation', rem)]);
+        broadcast('import');
+        await reloadAll();
+        const chain = await api.verifyReceipts();
+        setSavedReceipts(chain.count);
+        setStatus(`Imported state: ${chain.count} receipts, chain ${chain.valid ? 'VERIFIED' : 'BROKEN'}.`);
+      } catch (e) {
+        setStatus(`Import refused: ${e instanceof Error ? e.message : 'unreadable file'}`);
+      }
+    },
+    [persistWorkbench, reloadAll],
   );
+
+  const profile = useMemo(() => profiles.find((p) => p.id === profileId) ?? identities?.profile ?? null, [profiles, profileId, identities]);
 
   const ctx: AppState = {
     apiMode,
     profileId,
     profile,
     profiles,
-    loadedProfile,
     identities,
     connectors,
     crosswalk,
     evals,
     receipts,
     health,
-    focus,
+    view,
     goTo,
+    focus,
+    filter,
+    setFilter,
+    inspect: setInspector,
+    workbench,
+    updateIam,
+    updateOkta,
+    evaluation,
+    sod,
+    remediation,
+    setRemediation,
     refresh,
-    exportCard,
-    searchNonce,
-    requestSearch,
+    verifyChain,
+    verifiedAt,
+    exportZip,
+    zip,
+    zipBusy,
+    zipError,
+    freshSeq,
+    setFreshSeq,
+    say,
   };
 
-  const ready = loadedProfile === profileId;
+  const ready = booted && loadedProfile === profileId;
+  const railProps = { view, onView: (v: ViewId) => goTo(v), profiles, profileId, onProfile, receipts };
 
   return (
     <AppContext.Provider value={ctx}>
       <div
-        className="app-shell"
-        data-loaded-profile={loadedProfile ?? ''}
+        className="vault"
+        data-rail={railCollapsed ? 'collapsed' : 'open'}
+        data-ready={ready ? 'true' : 'false'}
         data-api-mode={apiMode ?? ''}
-        data-export={exportCard ? 'card' : undefined}
+        data-loaded-profile={loadedProfile ?? ''}
+        data-saved-receipts={savedReceipts ?? ''}
+        data-view={view}
+        data-testid="vault"
       >
-        {exportCard ? (
-          <header className="masthead container-x" data-testid="export-masthead">
-            <div className="masthead-brand">
-              <ShieldEmblem size={36} className="masthead-mark" />
-              <p className="masthead-title">
-                <span className="masthead-name">AegisJIT:</span> Agentic IAM and Multi-Framework AI GRC Control Plane
-              </p>
-            </div>
-            <p className="masthead-proof tabular-nums">
-              Zero-Wildcard JIT<span className="masthead-sep" aria-hidden="true"> · </span>SHA-256 Ledger
-              <span className="masthead-sep" aria-hidden="true"> · </span>
-              {evals ? `${evals.passed_cases}/${evals.total_cases}` : '60/60'} Golden Evals
-            </p>
-          </header>
-        ) : (
-          <header className="chrome glass glass-chrome" data-testid="top-chrome">
-            <div className="container-x chrome-inner">
-              <div className="brand">
-                <ShieldEmblem size={26} />
-                <span className="brand-title">AegisJIT</span>
-              </div>
+        <aside className="rail" aria-label="Vault rail">
+          <RailContent {...railProps} idPrefix="rail" collapsed={railCollapsed} onToggleCollapse={() => setRailCollapsed((c) => !c)} />
+        </aside>
 
-              <label className="chrome-workspace select-wrap">
-                <span className="workspace-prefix" aria-hidden="true">
-                  Workspace
-                </span>
-                <select
-                  className="select select-workspace"
-                  aria-label="Workspace"
-                  data-testid="profile-switcher"
-                  value={profileId}
-                  onChange={(e) => onProfileChange(e.target.value)}
-                >
-                  {(profiles.length ? profiles : [{ id: profileId, label: 'Loading workspaces' } as Profile]).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="select-chevron" size={16} aria-hidden="true" />
-              </label>
+        <div className="main-col">
+          <CommandBar
+            filter={filter}
+            onFilter={setFilter}
+            filterRef={filterRef}
+            filterLabel={`Filter ${FOLDER_LABEL[view]}`}
+            onMenu={() => setNavOpen(true)}
+            onBlockWildcard={blockWildcard}
+            onVerify={() => void verifyChain()}
+            onExportZip={() => void exportZip()}
+            zipBusy={zipBusy}
+            theme={theme}
+            onTheme={() => {
+              const next = theme === 'dark' ? 'light' : 'dark';
+              setTheme(next);
+              writeParams({ theme: next });
+            }}
+            utility={{
+              onReset: () => void onReset(),
+              onExportState,
+              onImportState: () => importRef.current?.click(),
+              onEvalStatus: () => setEvalOpen(true),
+              onWalkthrough: () => setWalkOpen(true),
+              onVerify: () => void verifyChain(),
+              onExportZip: () => void exportZip(),
+              receipts,
+              evalLine: evals ? `${evals.passed_cases}/${evals.total_cases} browser` : 'loading',
+              storage: storageLabel,
+              resetBusy,
+            }}
+          />
 
-              <button type="button" className="search-trigger" onClick={requestSearch} data-testid="quick-search" aria-label="Search identities" aria-keyshortcuts="/">
-                <Search size={16} aria-hidden="true" />
-                <span className="search-trigger-label">Search identities</span>
-                <kbd className="kbd" aria-hidden="true">
-                  /
-                </kbd>
-              </button>
-
-              <Popover.Root open={labOpen} onOpenChange={setLabOpen}>
-                <Popover.Trigger className="btn btn-quiet lab-trigger" data-testid="audit-lab-trigger" aria-label="Audit & Lab">
-                  <FlaskConical size={16} aria-hidden="true" />
-                  <span className="lab-trigger-label">Audit & Lab</span>
-                  <ChevronDown size={15} aria-hidden="true" className="lab-chevron" />
-                </Popover.Trigger>
-                <Popover.Portal>
-                  <Popover.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={8} className="lab-positioner">
-                    <Popover.Popup className="lab-popup glass glass-float" data-testid="audit-lab">
-                      <Popover.Title className="lab-title">Audit & Lab</Popover.Title>
-                      <Popover.Description className="lab-desc">Deterministic demo controls and live proof status.</Popover.Description>
-                      <dl className="lab-status tabular-nums" data-testid="lab-status">
-                        <div>
-                          <dt>Engine</dt>
-                          <dd data-testid="lab-engine">{apiMode === 'live' ? 'Live API' : apiMode === 'mock' ? 'In-browser engine' : 'Connecting'}</dd>
-                        </div>
-                        <div>
-                          <dt>Seed</dt>
-                          <dd className="mono">20261207</dd>
-                        </div>
-                        <div>
-                          <dt>Receipt chain</dt>
-                          <dd className={receipts?.valid ? 'ok' : 'bad'}>
-                            {receipts ? `${receipts.valid ? 'VALID' : 'INVALID'} · ${receipts.count}` : 'Checking'}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Golden evals</dt>
-                          <dd className="mono">{evals ? `${evals.passed_cases}/${evals.total_cases}` : 'Loading'}</dd>
-                        </div>
-                      </dl>
-                      <div className="lab-actions">
-                        <button
-                          type="button"
-                          className="lab-item"
-                          onClick={() => {
-                            setLabOpen(false);
-                            setTourOpen(true);
-                          }}
-                          data-testid="open-tour"
-                        >
-                          <Compass size={16} aria-hidden="true" />
-                          <span>90s Guided Tour</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="lab-item"
-                          onClick={() => {
-                            setLabOpen(false);
-                            setEvalsOpen(true);
-                          }}
-                          data-testid="open-evals"
-                        >
-                          <ClipboardCheck size={16} aria-hidden="true" />
-                          <span>Eval Status</span>
-                        </button>
-                        <button type="button" className="lab-item" onClick={onReset} disabled={resetState === 'busy'} data-testid="reset-demo">
-                          {resetState === 'done' ? <Check size={16} aria-hidden="true" /> : <RotateCcw size={16} aria-hidden="true" />}
-                          <span>{resetState === 'done' ? 'Workspace Reset' : resetState === 'busy' ? 'Resetting' : 'Reset Workspace'}</span>
-                        </button>
-                      </div>
-                      {statusMsg && (
-                        <p className="lab-note tabular-nums" data-testid="lab-note">
-                          {statusMsg}
-                        </p>
-                      )}
-                    </Popover.Popup>
-                  </Popover.Positioner>
-                </Popover.Portal>
-              </Popover.Root>
-
-              <button
-                type="button"
-                className="btn btn-icon btn-quiet chrome-theme"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to day mode' : 'Switch to night mode'}
-                aria-pressed={theme === 'dark'}
-                data-testid="theme-toggle"
-                title={theme === 'dark' ? 'Day mode' : 'Night mode'}
-              >
-                {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
-              </button>
-            </div>
-          </header>
-        )}
-
-        <Tabs.Root value={tab} onValueChange={(v) => changeTab(v as TabId)} className="flex-1 flex flex-col">
-          {!exportCard && (
-            <nav className="tabs-bar" aria-label="Workspace views">
-              <div className="container-x">
-                <Tabs.List className="tabs-list" aria-label="Workspace views">
-                  {TABS.map((t) => (
-                    <Tabs.Tab key={t} value={t} className="tab" data-testid={`tab-${t}`}>
-                      <span className="tab-num tabular-nums" aria-hidden="true">
-                        {TAB_META[t].num}
-                      </span>
-                      {TAB_META[t].label}
-                    </Tabs.Tab>
-                  ))}
-                </Tabs.List>
-              </div>
-            </nav>
-          )}
-
-          <main className="main" data-ready={ready ? 'true' : 'false'}>
-            <div className="container-x">
-              {!exportCard && (
-                <p className="sr-only" role="status" aria-live="polite" data-testid="status-line">
-                  {statusMsg}
-                </p>
-              )}
-              {!exportCard && <AtAGlance />}
-              {TABS.map((t) => (
-                <Tabs.Panel key={t} value={t} className="tab-panel" tabIndex={-1}>
-                  {t === 'entitlements' && <EntitlementsView />}
-                  {t === 'jit' && <JitDeskView />}
-                  {t === 'connectors' && <ConnectorsView />}
-                  {t === 'crosswalk' && <CrosswalkView />}
-                  {t === 'architecture' && <ArchitectureView />}
-                </Tabs.Panel>
-              ))}
-            </div>
+          <main className="canvas" id="main" data-ready={ready ? 'true' : 'false'}>
+            {view === 'entitlements' && <AccessRiskLedger />}
+            {view === 'jit' && <JitDesk />}
+            {view === 'evaluator' && <Evaluator />}
+            {view === 'connectors' && <ConnectorDrift />}
+            {view === 'crosswalk' && <EvidencePacks />}
+            {view === 'architecture' && <AuditProof />}
           </main>
-        </Tabs.Root>
 
-        <GuidedTourDialog
-          open={tourOpen}
-          onOpenChange={setTourOpen}
-          onJump={(t) => {
-            setTourOpen(false);
-            goTo(t);
-          }}
-          onOpenEvals={() => {
-            setTourOpen(false);
-            setEvalsOpen(true);
+          <footer className="footer">
+            <p className="status-line" role="status" aria-live="polite" data-testid="status-line">
+              {status}
+            </p>
+            <p data-testid="honest-footer">{FOOTER}</p>
+          </footer>
+        </div>
+
+        <input
+          ref={importRef}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          data-testid="import-state-input"
+          onChange={(e) => {
+            const f = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
+            if (f) void onImportFile(f);
           }}
         />
-        <EvalDrawer open={evalsOpen} onOpenChange={setEvalsOpen} />
+
+        <Inspector subject={inspector} onClose={() => setInspector(null)} />
+        <NavDrawer {...railProps} open={navOpen} onOpenChange={setNavOpen} />
+        <Walkthrough open={walkOpen} onOpenChange={setWalkOpen} onJump={(v) => goTo(v)} onCta={blockWildcard} />
+        <EvalStatus open={evalOpen} onOpenChange={setEvalOpen} evals={evals} />
       </div>
     </AppContext.Provider>
   );

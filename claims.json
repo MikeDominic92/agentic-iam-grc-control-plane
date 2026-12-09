@@ -1,0 +1,17 @@
+{
+  "claims": {
+    "brier_skill_score": "0.9683",
+    "connector_diagnosis_accuracy": "100.00%",
+    "crosswalk_exact_match": "100.00%",
+    "eval_pass": "60/60",
+    "evidence_schema_validity": "100.00%",
+    "overall_accuracy": "100.00%",
+    "policy_accuracy": "100.00%",
+    "total_cases": "60",
+    "wildcard_escalation_leak_rate": "0.00%"
+  },
+  "schema": "aegisjit.claims/v1",
+  "seed": 20261207,
+  "source": "golden/results.json",
+  "suite": "aegisjit-golden-60"
+}

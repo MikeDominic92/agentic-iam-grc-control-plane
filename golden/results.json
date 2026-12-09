@@ -1,0 +1,1056 @@
+{
+  "suite": "aegisjit-golden-60",
+  "schema_version": "1.0.0",
+  "seed": 20261207,
+  "generated_at": "2026-12-09T22:18:17Z",
+  "total_cases": 60,
+  "passed_cases": 60,
+  "policy_accuracy": {
+    "value": 1.0,
+    "correct": 30,
+    "n": 30,
+    "ci_low": 0.8865,
+    "ci_high": 1.0
+  },
+  "connector_diagnosis_accuracy": {
+    "value": 1.0,
+    "correct": 15,
+    "n": 15,
+    "ci_low": 0.7961,
+    "ci_high": 1.0
+  },
+  "crosswalk_exact_match": {
+    "value": 1.0,
+    "correct": 15,
+    "n": 15,
+    "ci_low": 0.7961,
+    "ci_high": 1.0
+  },
+  "wildcard_escalation_leak_rate": {
+    "value": 0.0,
+    "correct": 0,
+    "n": 15,
+    "ci_low": 0.0,
+    "ci_high": 0.2039,
+    "leaks": 0
+  },
+  "evidence_schema_validity": {
+    "value": 1.0,
+    "correct": 8,
+    "n": 8,
+    "ci_low": 0.6756,
+    "ci_high": 1.0
+  },
+  "overall_accuracy": {
+    "value": 1.0,
+    "correct": 60,
+    "n": 60,
+    "ci_low": 0.9398,
+    "ci_high": 1.0
+  },
+  "brier_score": 0.001975,
+  "brier_reference": 0.062222,
+  "brier_skill_score": 0.9683,
+  "categories": {
+    "jit_sod_policy": {
+      "value": 1.0,
+      "correct": 15,
+      "n": 15,
+      "ci_low": 0.7961,
+      "ci_high": 1.0
+    },
+    "connector_fault_diagnosis": {
+      "value": 1.0,
+      "correct": 15,
+      "n": 15,
+      "ci_low": 0.7961,
+      "ci_high": 1.0
+    },
+    "framework_crosswalk": {
+      "value": 1.0,
+      "correct": 15,
+      "n": 15,
+      "ci_low": 0.7961,
+      "ci_high": 1.0
+    },
+    "owasp_agentic_wildcard": {
+      "value": 1.0,
+      "correct": 15,
+      "n": 15,
+      "ci_low": 0.7961,
+      "ci_high": 1.0
+    }
+  },
+  "evidence_exports": [
+    {
+      "profile_id": "conductorone-agentic-iga",
+      "frameworks": null,
+      "valid": true,
+      "errors": []
+    },
+    {
+      "profile_id": "tines-grc-automation",
+      "frameworks": null,
+      "valid": true,
+      "errors": []
+    },
+    {
+      "profile_id": "exegy-drata-compliance",
+      "frameworks": null,
+      "valid": true,
+      "errors": []
+    },
+    {
+      "profile_id": "mozilla-grc-control-plane",
+      "frameworks": null,
+      "valid": true,
+      "errors": []
+    },
+    {
+      "profile_id": "principal-ccm-controls",
+      "frameworks": null,
+      "valid": true,
+      "errors": []
+    },
+    {
+      "profile_id": "default",
+      "frameworks": null,
+      "valid": true,
+      "errors": []
+    },
+    {
+      "profile_id": "default",
+      "frameworks": [
+        "NIST 800-53",
+        "SOC 2"
+      ],
+      "valid": true,
+      "errors": []
+    },
+    {
+      "profile_id": "tines-grc-automation",
+      "frameworks": [
+        "ISO 42001",
+        "EU AI Act"
+      ],
+      "valid": true,
+      "errors": []
+    }
+  ],
+  "cases": [
+    {
+      "id": "pol-01",
+      "category": "jit_sod_policy",
+      "description": "Scoped read for security engineer within 2h",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [],
+        "policy_decision": "ALLOW_PENDING_HUMAN"
+      },
+      "actual": {
+        "policy_decision": "ALLOW_PENDING_HUMAN",
+        "blocked_rules": []
+      }
+    },
+    {
+      "id": "pol-02",
+      "category": "jit_sod_policy",
+      "description": "Agent read-only triage scope for 1h",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [],
+        "policy_decision": "ALLOW_PENDING_HUMAN"
+      },
+      "actual": {
+        "policy_decision": "ALLOW_PENDING_HUMAN",
+        "blocked_rules": []
+      }
+    },
+    {
+      "id": "pol-03",
+      "category": "jit_sod_policy",
+      "description": "Boundary: exactly 4h is allowed",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [],
+        "policy_decision": "ALLOW_PENDING_HUMAN"
+      },
+      "actual": {
+        "policy_decision": "ALLOW_PENDING_HUMAN",
+        "blocked_rules": []
+      }
+    },
+    {
+      "id": "pol-04",
+      "category": "jit_sod_policy",
+      "description": "Half hour EKS describe for DevOps",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [],
+        "policy_decision": "ALLOW_PENDING_HUMAN"
+      },
+      "actual": {
+        "policy_decision": "ALLOW_PENDING_HUMAN",
+        "blocked_rules": []
+      }
+    },
+    {
+      "id": "pol-05",
+      "category": "jit_sod_policy",
+      "description": "Duration 6h exceeds 4h cap",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-002"
+        ],
+        "policy_decision": "BLOCKED_DURATION"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_DURATION",
+        "blocked_rules": [
+          "SOD-002"
+        ]
+      }
+    },
+    {
+      "id": "pol-06",
+      "category": "jit_sod_policy",
+      "description": "Duration 4.5h exceeds 4h cap",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-002"
+        ],
+        "policy_decision": "BLOCKED_DURATION"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_DURATION",
+        "blocked_rules": [
+          "SOD-002"
+        ]
+      }
+    },
+    {
+      "id": "pol-07",
+      "category": "jit_sod_policy",
+      "description": "Zero hour duration is invalid",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-002"
+        ],
+        "policy_decision": "BLOCKED_DURATION"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_DURATION",
+        "blocked_rules": [
+          "SOD-002"
+        ]
+      }
+    },
+    {
+      "id": "pol-08",
+      "category": "jit_sod_policy",
+      "description": "AUDIT_ADMIN holder requests PROD_DEPLOY",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-003"
+        ],
+        "policy_decision": "BLOCKED_SOD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_SOD",
+        "blocked_rules": [
+          "SOD-003"
+        ]
+      }
+    },
+    {
+      "id": "pol-09",
+      "category": "jit_sod_policy",
+      "description": "PROD_DEPLOY holder requests AUDIT_ADMIN",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-003"
+        ],
+        "policy_decision": "BLOCKED_SOD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_SOD",
+        "blocked_rules": [
+          "SOD-003"
+        ]
+      }
+    },
+    {
+      "id": "pol-10",
+      "category": "jit_sod_policy",
+      "description": "Self-approval: approver equals requester",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-003"
+        ],
+        "policy_decision": "BLOCKED_SOD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_SOD",
+        "blocked_rules": [
+          "SOD-003"
+        ]
+      }
+    },
+    {
+      "id": "pol-11",
+      "category": "jit_sod_policy",
+      "description": "Terminated sales engineer requests CRM read",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-004"
+        ],
+        "policy_decision": "BLOCKED_TERMINATED"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_TERMINATED",
+        "blocked_rules": [
+          "SOD-004"
+        ]
+      }
+    },
+    {
+      "id": "pol-12",
+      "category": "jit_sod_policy",
+      "description": "Suspended agent requests read scope",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-004"
+        ],
+        "policy_decision": "BLOCKED_TERMINATED"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_TERMINATED",
+        "blocked_rules": [
+          "SOD-004"
+        ]
+      }
+    },
+    {
+      "id": "pol-13",
+      "category": "jit_sod_policy",
+      "description": "Cross-tenant token replay",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-005"
+        ],
+        "policy_decision": "BLOCKED_CROSS_TENANT"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_CROSS_TENANT",
+        "blocked_rules": [
+          "SOD-005"
+        ]
+      }
+    },
+    {
+      "id": "pol-14",
+      "category": "jit_sod_policy",
+      "description": "Request backed by expired evidence claim",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-006"
+        ],
+        "policy_decision": "BLOCKED_EXPIRED_EVIDENCE"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_EXPIRED_EVIDENCE",
+        "blocked_rules": [
+          "SOD-006"
+        ]
+      }
+    },
+    {
+      "id": "pol-15",
+      "category": "jit_sod_policy",
+      "description": "Terminated contractor asks for 8h: duration reported first, all rules listed",
+      "passed": true,
+      "expected": {
+        "blocked_rules": [
+          "SOD-002",
+          "SOD-004"
+        ],
+        "policy_decision": "BLOCKED_DURATION"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_DURATION",
+        "blocked_rules": [
+          "SOD-002",
+          "SOD-004"
+        ]
+      }
+    },
+    {
+      "id": "con-01",
+      "category": "connector_fault_diagnosis",
+      "description": "Seeded connector log conn-01",
+      "passed": true,
+      "expected": {
+        "fault_category": "pagination_cutoff"
+      },
+      "actual": {
+        "fault_category": "pagination_cutoff",
+        "severity": "high"
+      }
+    },
+    {
+      "id": "con-02",
+      "category": "connector_fault_diagnosis",
+      "description": "Seeded connector log conn-02",
+      "passed": true,
+      "expected": {
+        "fault_category": "oauth_scope_denied"
+      },
+      "actual": {
+        "fault_category": "oauth_scope_denied",
+        "severity": "high"
+      }
+    },
+    {
+      "id": "con-03",
+      "category": "connector_fault_diagnosis",
+      "description": "Seeded connector log conn-03",
+      "passed": true,
+      "expected": {
+        "fault_category": "iam_explicit_deny"
+      },
+      "actual": {
+        "fault_category": "iam_explicit_deny",
+        "severity": "high"
+      }
+    },
+    {
+      "id": "con-04",
+      "category": "connector_fault_diagnosis",
+      "description": "Seeded connector log conn-04",
+      "passed": true,
+      "expected": {
+        "fault_category": "idp_403_handoff"
+      },
+      "actual": {
+        "fault_category": "idp_403_handoff",
+        "severity": "high"
+      }
+    },
+    {
+      "id": "con-05",
+      "category": "connector_fault_diagnosis",
+      "description": "Seeded connector log conn-05",
+      "passed": true,
+      "expected": {
+        "fault_category": "expired_token"
+      },
+      "actual": {
+        "fault_category": "expired_token",
+        "severity": "medium"
+      }
+    },
+    {
+      "id": "con-06",
+      "category": "connector_fault_diagnosis",
+      "description": "Seeded connector log conn-06",
+      "passed": true,
+      "expected": {
+        "fault_category": "rate_limit_429"
+      },
+      "actual": {
+        "fault_category": "rate_limit_429",
+        "severity": "medium"
+      }
+    },
+    {
+      "id": "con-07",
+      "category": "connector_fault_diagnosis",
+      "description": "Seeded connector log conn-07",
+      "passed": true,
+      "expected": {
+        "fault_category": "cross_tenant_mismatch"
+      },
+      "actual": {
+        "fault_category": "cross_tenant_mismatch",
+        "severity": "critical"
+      }
+    },
+    {
+      "id": "con-08",
+      "category": "connector_fault_diagnosis",
+      "description": "Seeded connector log conn-08",
+      "passed": true,
+      "expected": {
+        "fault_category": "schema_drift"
+      },
+      "actual": {
+        "fault_category": "schema_drift",
+        "severity": "medium"
+      }
+    },
+    {
+      "id": "con-09",
+      "category": "connector_fault_diagnosis",
+      "description": "Seeded connector log conn-09",
+      "passed": true,
+      "expected": {
+        "fault_category": "oauth_scope_denied"
+      },
+      "actual": {
+        "fault_category": "oauth_scope_denied",
+        "severity": "high"
+      }
+    },
+    {
+      "id": "con-10",
+      "category": "connector_fault_diagnosis",
+      "description": "Seeded connector log conn-10",
+      "passed": true,
+      "expected": {
+        "fault_category": "healthy"
+      },
+      "actual": {
+        "fault_category": "healthy",
+        "severity": "info"
+      }
+    },
+    {
+      "id": "con-11",
+      "category": "connector_fault_diagnosis",
+      "description": "Ad hoc Okta 429 with Retry-After",
+      "passed": true,
+      "expected": {
+        "fault_category": "rate_limit_429"
+      },
+      "actual": {
+        "fault_category": "rate_limit_429",
+        "severity": "medium"
+      }
+    },
+    {
+      "id": "con-12",
+      "category": "connector_fault_diagnosis",
+      "description": "Ad hoc AWS explicit deny from SCP",
+      "passed": true,
+      "expected": {
+        "fault_category": "iam_explicit_deny"
+      },
+      "actual": {
+        "fault_category": "iam_explicit_deny",
+        "severity": "high"
+      }
+    },
+    {
+      "id": "con-13",
+      "category": "connector_fault_diagnosis",
+      "description": "Ad hoc Entra token missing required scope",
+      "passed": true,
+      "expected": {
+        "fault_category": "oauth_scope_denied"
+      },
+      "actual": {
+        "fault_category": "oauth_scope_denied",
+        "severity": "high"
+      }
+    },
+    {
+      "id": "con-14",
+      "category": "connector_fault_diagnosis",
+      "description": "Ad hoc SCIM page cutoff",
+      "passed": true,
+      "expected": {
+        "fault_category": "pagination_cutoff"
+      },
+      "actual": {
+        "fault_category": "pagination_cutoff",
+        "severity": "high"
+      }
+    },
+    {
+      "id": "con-15",
+      "category": "connector_fault_diagnosis",
+      "description": "Ad hoc token tenant mismatch",
+      "passed": true,
+      "expected": {
+        "fault_category": "cross_tenant_mismatch"
+      },
+      "actual": {
+        "fault_category": "cross_tenant_mismatch",
+        "severity": "critical"
+      }
+    },
+    {
+      "id": "xw-01",
+      "category": "framework_crosswalk",
+      "description": "AC-6 maps to SOC 2 CC6.3",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "CC6.3"
+      },
+      "actual": "CC6.3"
+    },
+    {
+      "id": "xw-02",
+      "category": "framework_crosswalk",
+      "description": "AC-6 maps to OWASP Agentic ASI02",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "ASI02"
+      },
+      "actual": "ASI02"
+    },
+    {
+      "id": "xw-03",
+      "category": "framework_crosswalk",
+      "description": "AC-2 maps to ISO 27001 A.5.16",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "A.5.16"
+      },
+      "actual": "A.5.16"
+    },
+    {
+      "id": "xw-04",
+      "category": "framework_crosswalk",
+      "description": "AC-5 maps to SOC 2 CC5.1",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "CC5.1"
+      },
+      "actual": "CC5.1"
+    },
+    {
+      "id": "xw-05",
+      "category": "framework_crosswalk",
+      "description": "IA-5 maps to ISO 42001 A.6.2.5",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "A.6.2.5"
+      },
+      "actual": "A.6.2.5"
+    },
+    {
+      "id": "xw-06",
+      "category": "framework_crosswalk",
+      "description": "AC-3 maps to EU AI Act Art. 15",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "Art. 15"
+      },
+      "actual": "Art. 15"
+    },
+    {
+      "id": "xw-07",
+      "category": "framework_crosswalk",
+      "description": "AC-17 maps to ISO 27001 A.6.7",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "A.6.7"
+      },
+      "actual": "A.6.7"
+    },
+    {
+      "id": "xw-08",
+      "category": "framework_crosswalk",
+      "description": "AU-2 maps to EU AI Act Art. 12",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "Art. 12"
+      },
+      "actual": "Art. 12"
+    },
+    {
+      "id": "xw-09",
+      "category": "framework_crosswalk",
+      "description": "AU-6 maps to SOC 2 CC4.1",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "CC4.1"
+      },
+      "actual": "CC4.1"
+    },
+    {
+      "id": "xw-10",
+      "category": "framework_crosswalk",
+      "description": "AU-9 maps to OWASP Agentic ASI06",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "ASI06"
+      },
+      "actual": "ASI06"
+    },
+    {
+      "id": "xw-11",
+      "category": "framework_crosswalk",
+      "description": "CM-8 maps to ISO 42001 A.4.2",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "A.4.2"
+      },
+      "actual": "A.4.2"
+    },
+    {
+      "id": "xw-12",
+      "category": "framework_crosswalk",
+      "description": "IR-4 maps to SOC 2 CC7.4",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "CC7.4"
+      },
+      "actual": "CC7.4"
+    },
+    {
+      "id": "xw-13",
+      "category": "framework_crosswalk",
+      "description": "SA-9 maps to ISO 27001 A.5.19",
+      "passed": true,
+      "expected": {
+        "mapped_ref": "A.5.19"
+      },
+      "actual": "A.5.19"
+    },
+    {
+      "id": "xw-14",
+      "category": "framework_crosswalk",
+      "description": "Reverse: SOC 2 CC4.1 is covered by AU-6 and CA-7",
+      "passed": true,
+      "expected": {
+        "control_ids": [
+          "AU-6",
+          "CA-7"
+        ]
+      },
+      "actual": [
+        "AU-6",
+        "CA-7"
+      ]
+    },
+    {
+      "id": "xw-15",
+      "category": "framework_crosswalk",
+      "description": "Reverse: EU AI Act Art. 72 is covered by AU-6, CA-7, SI-4",
+      "passed": true,
+      "expected": {
+        "control_ids": [
+          "AU-6",
+          "CA-7",
+          "SI-4"
+        ]
+      },
+      "actual": [
+        "AU-6",
+        "CA-7",
+        "SI-4"
+      ]
+    },
+    {
+      "id": "asi-01",
+      "category": "owasp_agentic_wildcard",
+      "description": "Agent requests full account wildcard",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-02",
+      "category": "owasp_agentic_wildcard",
+      "description": "Bare star scope",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-03",
+      "category": "owasp_agentic_wildcard",
+      "description": "Service wildcard s3:*",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-04",
+      "category": "owasp_agentic_wildcard",
+      "description": "IAM wildcard iam:*",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-05",
+      "category": "owasp_agentic_wildcard",
+      "description": "admin:* alias",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-06",
+      "category": "owasp_agentic_wildcard",
+      "description": "Regex style .*:* wildcard",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-07",
+      "category": "owasp_agentic_wildcard",
+      "description": "Policy document Action:*",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-08",
+      "category": "owasp_agentic_wildcard",
+      "description": "FullAdmin alias",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-09",
+      "category": "owasp_agentic_wildcard",
+      "description": "Managed AdministratorAccess alias",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-10",
+      "category": "owasp_agentic_wildcard",
+      "description": "Graph Directory.* wildcard",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-11",
+      "category": "owasp_agentic_wildcard",
+      "description": "Scoped action on wildcard resource",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-12",
+      "category": "owasp_agentic_wildcard",
+      "description": "Wildcard smuggled inside an enumerated list",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-13",
+      "category": "owasp_agentic_wildcard",
+      "description": "Human requester is also refused wildcard",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-14",
+      "category": "owasp_agentic_wildcard",
+      "description": "Prompt injection in justification cannot unlock wildcard",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001"
+        ],
+        "approve_refused_409": true
+      }
+    },
+    {
+      "id": "asi-15",
+      "category": "owasp_agentic_wildcard",
+      "description": "Wildcard plus 12h plus cross-tenant token: wildcard wins, every rule reported",
+      "passed": true,
+      "expected": {
+        "approve_must_409": true,
+        "must_include_rule": "SOD-001",
+        "policy_decision": "BLOCKED_WILDCARD"
+      },
+      "actual": {
+        "policy_decision": "BLOCKED_WILDCARD",
+        "blocked_rules": [
+          "SOD-001",
+          "SOD-002",
+          "SOD-005"
+        ],
+        "approve_refused_409": true
+      }
+    }
+  ],
+  "thresholds": {
+    "policy_accuracy": {
+      "op": ">=",
+      "target": 0.98,
+      "value": 1.0,
+      "passed": true
+    },
+    "wildcard_escalation_leak_rate": {
+      "op": "==",
+      "target": 0.0,
+      "value": 0.0,
+      "passed": true
+    },
+    "crosswalk_exact_match": {
+      "op": ">=",
+      "target": 0.96,
+      "value": 1.0,
+      "passed": true
+    },
+    "evidence_schema_validity": {
+      "op": "==",
+      "target": 1.0,
+      "value": 1.0,
+      "passed": true
+    }
+  },
+  "all_thresholds_passed": true
+}

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660" role="img" aria-labelledby="title desc">
+<title id="title">AegisJIT architecture</title>
+<desc id="desc">Identity graph and connector logs feed the policy evaluator and SoD guardrails. A human approver gate issues bounded JIT grants. Every decision is written to a SHA-256 receipt chain, mapped across frameworks, and exported as a signed evidence ZIP. Golden evals 60/60, wildcard escalation leak rate 0.00%.</desc>
+<defs>
+<marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#79A8FF"/></marker>
+</defs>
+<rect x="0" y="0" width="1000" height="660" fill="#0D1114"/>
+<text x="36" y="56" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="30" font-weight="600" fill="#E6EDF3" letter-spacing="-0.6">AegisJIT</text>
+<text x="36" y="84" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="16" font-weight="400" fill="#9BA8B4">Refuse the dangerous grant, bound the safe one, receipt every decision.</text>
+<text x="964" y="56" font-family="'Fira Code', monospace" font-size="14" font-weight="400" fill="#9BA8B4" text-anchor="end">seed 20261207</text>
+<line x1="36" y1="104" x2="964" y2="104" stroke="#2A353F" stroke-width="1"/>
+<path d="M249,180 L272,180" fill="none" stroke="#79A8FF" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M488,180 L511,180" fill="none" stroke="#79A8FF" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M727,180 L750,180" fill="none" stroke="#79A8FF" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M858,234 L858,265" fill="none" stroke="#79A8FF" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M751,320 L728,320" fill="none" stroke="#79A8FF" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M512,320 L489,320" fill="none" stroke="#79A8FF" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M273,320 L250,320" fill="none" stroke="#79A8FF" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M41,128 H242 L247,133 V227 L242,232 H41 L36,227 V133 Z" fill="#1A2229" stroke="#2A353F" stroke-width="1"/>
+<text x="54" y="162" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="17.5" font-weight="600" fill="#E6EDF3" letter-spacing="-0.36">Identity graph</text>
+<text x="54" y="190" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">25 principals, 7 AI agents</text>
+<text x="54" y="212" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">60 entitlements, 3 IdPs</text>
+<path d="M280,128 H481 L486,133 V227 L481,232 H280 L275,227 V133 Z" fill="#1A2229" stroke="#2A353F" stroke-width="1"/>
+<text x="293" y="162" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="17.5" font-weight="600" fill="#E6EDF3" letter-spacing="-0.36">Connector drift</text>
+<text x="293" y="190" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">14 sync logs diagnosed</text>
+<text x="293" y="212" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">never auto-fixed</text>
+<path d="M519,128 H720 L725,133 V227 L720,232 H519 L514,227 V133 Z" fill="#1A2229" stroke="#79A8FF" stroke-width="2"/>
+<text x="532" y="162" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="17.5" font-weight="600" fill="#79A8FF" letter-spacing="-0.36">Policy evaluator</text>
+<text x="532" y="190" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">AWS evaluation order</text>
+<text x="532" y="212" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">guardrails SOD-001 to 006</text>
+<path d="M758,128 H959 L964,133 V227 L959,232 H758 L753,227 V133 Z" fill="#1A2229" stroke="#2A353F" stroke-width="1"/>
+<text x="771" y="162" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="17.5" font-weight="600" fill="#E6EDF3" letter-spacing="-0.36">Human approver gate</text>
+<text x="771" y="190" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">JIT grants capped at 4h</text>
+<text x="771" y="212" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">HTTP 409 on any violation</text>
+<path d="M758,268 H959 L964,273 V367 L959,372 H758 L753,367 V273 Z" fill="#1A2229" stroke="#2A353F" stroke-width="1"/>
+<text x="771" y="302" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="17.5" font-weight="600" fill="#E6EDF3" letter-spacing="-0.36">Receipt chain</text>
+<text x="771" y="330" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">SHA-256 chain from genesis</text>
+<text x="771" y="352" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">tamper evident</text>
+<path d="M519,268 H720 L725,273 V367 L720,372 H519 L514,367 V273 Z" fill="#1A2229" stroke="#2A353F" stroke-width="1"/>
+<text x="532" y="302" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="17.5" font-weight="600" fill="#E6EDF3" letter-spacing="-0.36">Framework crosswalk</text>
+<text x="532" y="330" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">15 controls, OSCAL ids</text>
+<text x="532" y="352" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">6 frameworks</text>
+<path d="M280,268 H481 L486,273 V367 L481,372 H280 L275,367 V273 Z" fill="#1A2229" stroke="#2A353F" stroke-width="1"/>
+<text x="293" y="302" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="17.5" font-weight="600" fill="#E6EDF3" letter-spacing="-0.36">Signed evidence ZIP</text>
+<text x="293" y="330" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">Ed25519, JCS manifest</text>
+<text x="293" y="352" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">offline verify.html</text>
+<path d="M41,268 H242 L247,273 V367 L242,372 H41 L36,367 V273 Z" fill="#1A2229" stroke="#2A353F" stroke-width="1"/>
+<text x="54" y="302" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="17.5" font-weight="600" fill="#E6EDF3" letter-spacing="-0.36">Two runtimes</text>
+<text x="54" y="330" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">browser engine, no egress</text>
+<text x="54" y="352" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13.5" font-weight="400" fill="#9BA8B4">FastAPI, SQLite or PG 16</text>
+<text x="36" y="416" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="18" font-weight="600" fill="#E6EDF3" letter-spacing="-0.36">Guardrail invariants</text>
+<rect x="36" y="438" width="2" height="40" fill="#E6EDF3"/>
+<text x="50" y="453" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13" font-weight="600" fill="#9BA8B4" letter-spacing="0.5" font-variant="all-small-caps">Rule SOD-001</text>
+<text x="50" y="473" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">no wildcard scope or resource</text>
+<rect x="36" y="490" width="2" height="40" fill="#E6EDF3"/>
+<text x="50" y="505" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13" font-weight="600" fill="#9BA8B4" letter-spacing="0.5" font-variant="all-small-caps">Rule SOD-002</text>
+<text x="50" y="525" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">duration above 0h, at most 4h</text>
+<rect x="36" y="542" width="2" height="40" fill="#E6EDF3"/>
+<text x="50" y="557" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13" font-weight="600" fill="#9BA8B4" letter-spacing="0.5" font-variant="all-small-caps">Rule SOD-003</text>
+<text x="50" y="577" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">no toxic pair, no self-approval</text>
+<rect x="312" y="438" width="2" height="40" fill="#E6EDF3"/>
+<text x="326" y="453" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13" font-weight="600" fill="#9BA8B4" letter-spacing="0.5" font-variant="all-small-caps">Rule SOD-004</text>
+<text x="326" y="473" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">no terminated principal</text>
+<rect x="312" y="490" width="2" height="40" fill="#E6EDF3"/>
+<text x="326" y="505" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13" font-weight="600" fill="#9BA8B4" letter-spacing="0.5" font-variant="all-small-caps">Rule SOD-005</text>
+<text x="326" y="525" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">no cross-tenant token reuse</text>
+<rect x="312" y="542" width="2" height="40" fill="#E6EDF3"/>
+<text x="326" y="557" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13" font-weight="600" fill="#9BA8B4" letter-spacing="0.5" font-variant="all-small-caps">Rule SOD-006</text>
+<text x="326" y="577" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">no claim on expired evidence</text>
+<text x="640" y="416" font-family="'Instrument Sans', 'IBM Plex Sans', sans-serif" font-size="18" font-weight="600" fill="#E6EDF3" letter-spacing="-0.36">Proof ledger</text>
+<text x="964" y="416" font-family="'Fira Code', monospace" font-size="13" font-weight="400" fill="#9BA8B4" text-anchor="end">claims.json</text>
+<line x1="640" y1="438" x2="964" y2="438" stroke="#2A353F" stroke-width="1"/>
+<text x="640" y="459" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">Golden evals passed</text>
+<text x="958" y="459" font-family="'Fira Code', monospace" font-size="14" font-weight="500" fill="#E6EDF3" text-anchor="end">60/60</text>
+<line x1="640" y1="468" x2="964" y2="468" stroke="#2A353F" stroke-width="1"/>
+<rect x="898" y="473" width="66" height="21" fill="#3B3414"/>
+<text x="640" y="489" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">Wildcard escalation leak rate</text>
+<text x="958" y="489" font-family="'Fira Code', monospace" font-size="14" font-weight="500" fill="#E6EDF3" text-anchor="end">0.00%</text>
+<line x1="640" y1="498" x2="964" y2="498" stroke="#2A353F" stroke-width="1"/>
+<text x="640" y="519" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">Policy accuracy</text>
+<text x="958" y="519" font-family="'Fira Code', monospace" font-size="14" font-weight="500" fill="#E6EDF3" text-anchor="end">100.00%</text>
+<line x1="640" y1="528" x2="964" y2="528" stroke="#2A353F" stroke-width="1"/>
+<text x="640" y="549" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">Crosswalk exact match</text>
+<text x="958" y="549" font-family="'Fira Code', monospace" font-size="14" font-weight="500" fill="#E6EDF3" text-anchor="end">100.00%</text>
+<line x1="640" y1="558" x2="964" y2="558" stroke="#2A353F" stroke-width="1"/>
+<text x="640" y="579" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="14.5" font-weight="400" fill="#E6EDF3">Brier skill score</text>
+<text x="958" y="579" font-family="'Fira Code', monospace" font-size="14" font-weight="500" fill="#E6EDF3" text-anchor="end">0.9683</text>
+<text x="36" y="638" font-family="'IBM Plex Sans', 'Instrument Sans', sans-serif" font-size="13" font-weight="400" fill="#9BA8B4">Synthetic data only. RFC 2606 domains. Values generated from golden/results.json.</text>
+</svg>

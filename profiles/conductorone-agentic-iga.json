@@ -1,9 +1,9 @@
 {
   "id": "conductorone-agentic-iga",
   "name": "Agentic IGA Platform",
-  "archetype": "Agentic IGA Platform (ConductorOne)",
+  "archetype": "Agentic IGA Platform",
   "target_companies": [
-    "ConductorOne"
+    "Agentic identity governance teams"
   ],
   "tagline": "An over-privileged AI agent asks for AWS *:* and the control plane refuses, then shows the exact least-privilege scope.",
   "primary_workflow": "Over-privileged AI agent requesting AWS *:* write scope, Okta SCIM pagination bug, quarterly access review revocation.",
