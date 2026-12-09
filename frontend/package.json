@@ -1,0 +1,30 @@
+{
+  "name": "aegisjit-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 8133",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 8133 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test -c ../e2e/playwright.config.ts"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "lucide-react": "1.89.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "8.4.2"
+  }
+}
