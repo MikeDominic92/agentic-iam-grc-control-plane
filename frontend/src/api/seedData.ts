@@ -315,7 +315,7 @@ export const SEED_IDENTITIES: SeedIdentity[] = [
 
   /* ---------------- AI agent principals (7) ---------------- */
   {
-    id: 'ag-01', display_name: 'Access Review Copilot', handle: 'access-review-copilot', principal_type: 'ai_agent',
+    id: 'ag-01', display_name: 'Access Review Agent', handle: 'access-review-agent', principal_type: 'ai_agent',
     department: 'GRC', title: 'Quarterly access review assistant', status: 'active',
     tenant: PRIMARY_TENANT, owner_id: 'h-03', last_activity_at: '2026-12-07T08:50:00Z',
     entitlements: [

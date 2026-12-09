@@ -12,6 +12,7 @@ export type PolicyDecision =
   | 'BLOCKED_DURATION'
   | 'BLOCKED_TERMINATED'
   | 'BLOCKED_CROSS_TENANT'
+  | 'BLOCKED_EXPIRED_EVIDENCE'
   | 'READY_FOR_HUMAN_GATE';
 
 export type JitStatus = 'pending' | 'blocked' | 'approved' | 'denied';
@@ -24,7 +25,8 @@ export type FaultCategory =
   | 'iam_explicit_deny'
   | 'rate_limit_429'
   | 'cross_tenant_mismatch'
-  | 'schema_drift';
+  | 'schema_drift'
+  | 'healthy';
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low';
 export type Freshness = 'fresh' | 'expiring' | 'expired';
@@ -64,10 +66,11 @@ export interface Counts {
   entitlements: number;
   connector_logs: number;
   controls: number;
-  frameworks: number;
+  /** Not reported by every backend build; views fall back to the seeded constant. */
+  frameworks?: number;
   jit_requests: number;
-  sod_rules: number;
-  eval_cases: number;
+  sod_rules?: number;
+  eval_cases?: number;
 }
 
 export interface HealthResponse {
@@ -161,7 +164,8 @@ export interface SodRule {
   id: string;
   name: string;
   description: string;
-  conflicting_scopes: [string, string];
+  /** Scope pair for toxic-combination rules; empty when the rule is not pair based. */
+  conflicting_scopes: string[];
   severity: Severity;
   control_id: string;
 }

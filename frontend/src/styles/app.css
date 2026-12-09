@@ -219,6 +219,11 @@
     background-color: var(--btn-primary-bg);
     border-color: var(--btn-primary-bg);
     color: var(--ink-on-accent);
+    /* Fill snaps with the label color: fading the fill out of the disabled state would briefly
+       put on-accent ink over the pale inset surface (a sub-AA flash after every async action). */
+    transition:
+      transform var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out);
   }
   .btn-primary:hover:not(:disabled) {
     background-color: var(--btn-primary-bg-hover);

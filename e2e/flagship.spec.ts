@@ -272,7 +272,8 @@ test('blocks an AI agent *:* wildcard request', async ({ page }) => {
 test('diagnoses Okta and Drata connector faults', async ({ page }) => {
   const errors = trackErrors(page);
   await openApp(page, { tab: 'connectors' });
-  const rows = page.locator('[data-testid^="connector-cl-"]');
+  // Id-agnostic: the in-browser seed uses cl-NN log ids, the FastAPI seed uses conn-NN.
+  const rows = page.getByTestId('connector-list').getByRole('button');
   await expect(rows).toHaveCount(14);
   const categories = [
     'pagination_cutoff',

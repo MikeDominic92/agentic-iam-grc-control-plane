@@ -215,7 +215,7 @@ export function evaluatePolicy(input: {
   const writeLike = /write|manage|admin|release|approve|reset|update|create|delete|put|\*/i.test(input.scope);
   let risk = 12 + (identity.principal_type === 'ai_agent' ? 10 : 0) + (writeLike ? 12 : 0);
   for (const h of hits) {
-    risk += { BLOCKED_TERMINATED: 46, BLOCKED_CROSS_TENANT: 40, BLOCKED_WILDCARD: 52, BLOCKED_SOD: 38, BLOCKED_DURATION: 24, READY_FOR_HUMAN_GATE: 0 }[h.decision];
+    risk += { BLOCKED_TERMINATED: 46, BLOCKED_CROSS_TENANT: 40, BLOCKED_WILDCARD: 52, BLOCKED_SOD: 38, BLOCKED_DURATION: 24, BLOCKED_EXPIRED_EVIDENCE: 30, READY_FOR_HUMAN_GATE: 0 }[h.decision];
   }
   risk += Math.min(hours, 12) * 2;
   const reasons = hits.length
@@ -350,6 +350,14 @@ const PLAYBOOKS: Record<FaultCategory, FaultPlaybook> = {
     controls: ['CA-7', 'SI-4', 'CM-3'],
     safe_for_auto_fix: false,
     evidence_keys: /http_status|expected_fields|missing_fields|unexpected_fields|rows_rejected/i,
+  },
+  healthy: {
+    summary: 'Sync completed with full record parity and no fault signals.',
+    root_cause: 'No fault signals detected.',
+    remediation: ['No action required. Keep monitoring record parity on the next run.'],
+    controls: ['CA-7'],
+    safe_for_auto_fix: false,
+    evidence_keys: /http_status|records_expected|records_received/i,
   },
 };
 

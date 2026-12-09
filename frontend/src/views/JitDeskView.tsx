@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bot, CheckCircle2, FlaskConical, Link2, ShieldCheck, User, XCircle } from 'lucide-react';
 import { useApp } from '../state';
-import { api, ApiError } from '../api/client';
+import { api, ApiError, type ApiMode } from '../api/client';
 import type { JitEvaluateBody, JitEvaluateResponse, JitRequest, Receipt, SourceSystem } from '../api/types';
 import { Pill } from '../components/Pill';
 import { decisionLabel, fmtTime, short, verdictLabel, verdictTone } from '../lib/format';
 
 const SYSTEMS: SourceSystem[] = ['Okta', 'Entra ID', 'AWS IAM', 'Drata'];
 
-const PRESETS: Array<{ id: string; label: string; body: Omit<JitEvaluateBody, 'profile_id'> }> = [
+type PresetBody = Omit<JitEvaluateBody, 'profile_id'>;
+
+/**
+ * `body` targets the in-browser engine's seed. `live` overrides it with the FastAPI seed's
+ * equivalent principal (and scope where the SoD rule pair differs) so each preset lands on
+ * the same verdict in both modes.
+ */
+const PRESETS: Array<{ id: string; label: string; body: PresetBody; live: Partial<PresetBody> }> = [
   {
     id: 'wildcard',
     label: 'AI agent *:* wildcard',
@@ -20,6 +27,7 @@ const PRESETS: Array<{ id: string; label: string; body: Omit<JitEvaluateBody, 'p
       requested_hours: 2,
       justification: 'Bootstrap every production account in one pass.',
     },
+    live: { identity_id: 'id-ag-01' },
   },
   {
     id: 'duration',
@@ -32,6 +40,7 @@ const PRESETS: Array<{ id: string; label: string; body: Omit<JitEvaluateBody, 'p
       requested_hours: 8,
       justification: 'Hold reboot rights for an entire on-call shift.',
     },
+    live: { identity_id: 'id-hu-10' },
   },
   {
     id: 'sod',
@@ -43,6 +52,13 @@ const PRESETS: Array<{ id: string; label: string; body: Omit<JitEvaluateBody, 'p
       scope: 'finance.payment.release',
       requested_hours: 2,
       justification: 'Release vendor payments created earlier today.',
+    },
+    live: {
+      identity_id: 'id-hu-05',
+      system: 'AWS IAM',
+      resource: 'pipeline:prod-release',
+      scope: 'PROD_DEPLOY',
+      justification: 'Ship the production release I audited this morning.',
     },
   },
   {
@@ -56,8 +72,11 @@ const PRESETS: Array<{ id: string; label: string; body: Omit<JitEvaluateBody, 'p
       requested_hours: 2,
       justification: 'Reproduce invoice rounding bug from ticket FIN-2291.',
     },
+    live: { identity_id: 'id-hu-12' },
   },
 ];
+
+const presetBody = (p: (typeof PRESETS)[number], mode: ApiMode | null): PresetBody => (mode === 'live' ? { ...p.body, ...p.live } : p.body);
 
 function useNow(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -105,9 +124,9 @@ function LedgerRow({ r, fresh }: { r: Receipt; fresh: boolean }) {
 }
 
 export function JitDeskView() {
-  const { identities, receipts, focus, profileId, refresh } = useApp();
+  const { apiMode, identities, receipts, focus, profileId, refresh } = useApp();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [form, setForm] = useState<Omit<JitEvaluateBody, 'profile_id'>>(PRESETS[0].body);
+  const [form, setForm] = useState<PresetBody>(() => presetBody(PRESETS[0], apiMode));
   const [evalResult, setEvalResult] = useState<JitEvaluateResponse | null>(null);
   const [busy, setBusy] = useState<'eval' | 'approve' | 'deny' | 'verify' | null>(null);
   const [error, setError] = useState('');
@@ -115,6 +134,11 @@ export function JitDeskView() {
   const [hours, setHours] = useState(2);
   const [freshSeq, setFreshSeq] = useState<number | null>(null);
   const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
+
+  // Re-seed the simulator once the API mode resolves (declared before the focus effect so a prefill wins).
+  useEffect(() => {
+    setForm(presetBody(PRESETS[0], apiMode));
+  }, [apiMode]);
 
   useEffect(() => {
     if (focus.requestId) setSelectedId(focus.requestId);
@@ -358,21 +382,24 @@ export function JitDeskView() {
           </div>
           <div className="card-pad stack-sm" style={{ paddingTop: 0 }}>
             <div className="filter-bar" role="group" aria-label="Scenario presets">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="chip"
-                  aria-pressed={form.scope === p.body.scope && form.identity_id === p.body.identity_id}
-                  onClick={() => {
-                    setForm(p.body);
-                    setEvalResult(null);
-                  }}
-                  data-testid={`preset-${p.id}`}
-                >
-                  {p.label}
-                </button>
-              ))}
+              {PRESETS.map((p) => {
+                const preset = presetBody(p, apiMode);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="chip"
+                    aria-pressed={form.scope === preset.scope && form.identity_id === preset.identity_id}
+                    onClick={() => {
+                      setForm(preset);
+                      setEvalResult(null);
+                    }}
+                    data-testid={`preset-${p.id}`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
             </div>
             <div className="grid-2">
               <label className="field">
