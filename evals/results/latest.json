@@ -2,7 +2,7 @@
   "suite": "aegisjit-golden-60",
   "schema_version": "1.0.0",
   "seed": 20261207,
-  "generated_at": "2026-12-09T19:15:17Z",
+  "generated_at": "2026-12-09T19:32:06Z",
   "total_cases": 60,
   "passed_cases": 60,
   "policy_accuracy": {
