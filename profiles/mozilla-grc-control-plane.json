@@ -1,0 +1,80 @@
+{
+  "id": "mozilla-grc-control-plane",
+  "name": "Enterprise Security GRC",
+  "archetype": "Enterprise Security GRC (Mozilla / Torq / Pearl)",
+  "target_companies": [
+    "Mozilla",
+    "Torq",
+    "Pearl"
+  ],
+  "tagline": "Continuous SOC 2, ISO 42001, and EU AI Act crosswalk with cloud least-privilege posture in one view.",
+  "primary_workflow": "Standing admin SOC 2 CC6.1 drift, ISO 42001 plus EU AI Act evidence gap, CSPM least-privilege remediation.",
+  "default_tab": "crosswalk",
+  "featured_jit_request_id": "jit-003",
+  "featured_connector_log_id": "conn-03",
+  "featured_frameworks": [
+    "SOC 2",
+    "ISO 42001",
+    "EU AI Act"
+  ],
+  "kri_focus": [
+    "standing_admin_count",
+    "drifting_controls",
+    "expired_evidence_controls"
+  ],
+  "banner_metric": {
+    "label": "SOC 2 CC6.1 standing admin drift",
+    "value": "6 grants",
+    "status": "warn"
+  },
+  "guided_tour_highlights": [
+    {
+      "step": 1,
+      "title": "CC6.1 standing admin",
+      "tab": "crosswalk",
+      "detail": "AC-3 maps to SOC 2 CC6.1 and fails on two standing admin roles without JIT expiry."
+    },
+    {
+      "step": 2,
+      "title": "AI governance gap",
+      "tab": "crosswalk",
+      "detail": "AU-6 evidence expired, breaking ISO 42001 A.6.2.6 and EU AI Act Art. 72 monitoring claims."
+    },
+    {
+      "step": 3,
+      "title": "Bounded agent access",
+      "tab": "jit",
+      "detail": "jit-003: a 12 hour agent window is refused by SOD-002; the cap is 4 hours."
+    },
+    {
+      "step": 4,
+      "title": "Cloud least privilege",
+      "tab": "connectors",
+      "detail": "conn-03: an SCP explicit deny blocks inventory; request a scoped exception, never a broader Allow."
+    }
+  ],
+  "focus": {
+    "identity_ids": [
+      "id-hu-01",
+      "id-hu-08",
+      "id-hu-02",
+      "id-ag-06"
+    ],
+    "jit_request_ids": [
+      "jit-003",
+      "jit-007",
+      "jit-009"
+    ],
+    "connector_ids": [
+      "conn-03",
+      "conn-12",
+      "conn-13"
+    ],
+    "control_ids": [
+      "AC-3",
+      "AC-6",
+      "AU-6",
+      "SI-4"
+    ]
+  }
+}

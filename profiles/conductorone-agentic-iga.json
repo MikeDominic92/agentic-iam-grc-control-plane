@@ -1,0 +1,78 @@
+{
+  "id": "conductorone-agentic-iga",
+  "name": "Agentic IGA Platform",
+  "archetype": "Agentic IGA Platform (ConductorOne)",
+  "target_companies": [
+    "ConductorOne"
+  ],
+  "tagline": "An over-privileged AI agent asks for AWS *:* and the control plane refuses, then shows the exact least-privilege scope.",
+  "primary_workflow": "Over-privileged AI agent requesting AWS *:* write scope, Okta SCIM pagination bug, quarterly access review revocation.",
+  "default_tab": "jit",
+  "featured_jit_request_id": "jit-001",
+  "featured_connector_log_id": "conn-01",
+  "featured_frameworks": [
+    "NIST 800-53",
+    "SOC 2",
+    "OWASP Agentic"
+  ],
+  "kri_focus": [
+    "wildcard_entitlements",
+    "standing_admin_count",
+    "pending_jit_count"
+  ],
+  "banner_metric": {
+    "label": "AI agent wildcard requests auto-blocked",
+    "value": "1 of 1",
+    "status": "block"
+  },
+  "guided_tour_highlights": [
+    {
+      "step": 1,
+      "title": "Agent wildcard request",
+      "tab": "jit",
+      "detail": "jit-001: Atlas Deploy Agent requests *:* on the production artifact bucket and is blocked by SOD-001."
+    },
+    {
+      "step": 2,
+      "title": "Least-privilege rewrite",
+      "tab": "jit",
+      "detail": "The governor recommends s3:GetObject,s3:ListBucket for a 2 hour window behind a human approver."
+    },
+    {
+      "step": 3,
+      "title": "SCIM pagination bug",
+      "tab": "connectors",
+      "detail": "conn-01 stopped at 1,000 of 1,840 users, hiding leavers past the cutoff from access reviews."
+    },
+    {
+      "step": 4,
+      "title": "Access review revocation",
+      "tab": "entitlements",
+      "detail": "Three AI agents and one human hold standing wildcards; AC-6 drift lists every source row."
+    }
+  ],
+  "focus": {
+    "identity_ids": [
+      "id-ag-01",
+      "id-ag-02",
+      "id-ag-06",
+      "id-hu-02"
+    ],
+    "jit_request_ids": [
+      "jit-001",
+      "jit-003",
+      "jit-006"
+    ],
+    "connector_ids": [
+      "conn-01",
+      "conn-09",
+      "conn-10"
+    ],
+    "control_ids": [
+      "AC-6",
+      "AC-2",
+      "AC-5",
+      "IA-5"
+    ]
+  }
+}

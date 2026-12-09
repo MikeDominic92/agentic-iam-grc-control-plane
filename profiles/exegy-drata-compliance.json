@@ -1,0 +1,76 @@
+{
+  "id": "exegy-drata-compliance",
+  "name": "Automated Compliance Admin",
+  "archetype": "Automated Compliance Admin (Exegy / Drata)",
+  "target_companies": [
+    "Exegy"
+  ],
+  "tagline": "A post-handoff IdP 403 breaks evidence sync while a departed employee still holds active access.",
+  "primary_workflow": "Post-partner-handoff IdP 403 connector failure, joiner-leaver active account drift, ISO 27001 evidence pack export.",
+  "default_tab": "connectors",
+  "featured_jit_request_id": "jit-005",
+  "featured_connector_log_id": "conn-04",
+  "featured_frameworks": [
+    "ISO 27001",
+    "SOC 2",
+    "NIST 800-53"
+  ],
+  "kri_focus": [
+    "terminated_active_drift_count",
+    "drifting_controls",
+    "expired_evidence_controls"
+  ],
+  "banner_metric": {
+    "label": "Leavers with active access",
+    "value": "2",
+    "status": "block"
+  },
+  "guided_tour_highlights": [
+    {
+      "step": 1,
+      "title": "IdP handoff 403",
+      "tab": "connectors",
+      "detail": "conn-04: tokens now come from the partner issuer and the evidence connector still trusts the old one."
+    },
+    {
+      "step": 2,
+      "title": "Leaver drift",
+      "tab": "entitlements",
+      "detail": "Two terminated users still hold 4 active entitlements; AC-2 drift lists both source rows."
+    },
+    {
+      "step": 3,
+      "title": "Terminated request refused",
+      "tab": "jit",
+      "detail": "jit-005: a terminated user asks for an export and SOD-004 blocks it automatically."
+    },
+    {
+      "step": 4,
+      "title": "ISO 27001 evidence pack",
+      "tab": "crosswalk",
+      "detail": "Export a signed pack mapping every control to ISO 27001 Annex A with stale items annotated."
+    }
+  ],
+  "focus": {
+    "identity_ids": [
+      "id-hu-16",
+      "id-hu-17",
+      "id-hu-14",
+      "id-ag-04"
+    ],
+    "jit_request_ids": [
+      "jit-005",
+      "jit-008"
+    ],
+    "connector_ids": [
+      "conn-04",
+      "conn-08",
+      "conn-14"
+    ],
+    "control_ids": [
+      "AC-2",
+      "SA-9",
+      "IA-2"
+    ]
+  }
+}

@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="820" viewBox="0 0 1440 820" role="img" aria-labelledby="title desc">
+<title id="title">AegisJIT agentic IAM and GRC control plane architecture</title>
+<desc id="desc">Eight stage pipeline from synthetic identity graph through connector debugging, policy guardrails, JIT governance, framework crosswalk, evidence collection, SHA-256 receipt chain, and the control plane UI, with guardrail invariants and golden eval results.</desc>
+<defs>
+<linearGradient id="hdr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c2c1d"/><stop offset="1" stop-color="#123b28"/></linearGradient>
+<linearGradient id="bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#005728"/><stop offset="1" stop-color="#00683b"/></linearGradient>
+<filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0c2c1d" flood-opacity="0.10"/></filter>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#00683b"/></marker>
+</defs>
+<rect x="0" y="0" width="1440" height="820" fill="#f9f6f2"/>
+<rect x="0" y="0" width="1440" height="128" fill="url(#hdr)"/>
+<rect x="0" y="128" width="1440" height="4" fill="#00683b"/>
+<text x="60" y="50" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#73d590" letter-spacing="2.4">AEGISJIT  /  AGENTIC IAM CONTROL PLANE</text>
+<text x="60" y="88" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#fcfdff">Just-in-time access governance with a provable audit trail</text>
+<text x="60" y="114" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#b3bac2">Human and AI agent identities, SoD guardrails, multi-framework crosswalk, signed evidence, SHA-256 receipts</text>
+<rect x="1252" y="34" width="128" height="26" rx="13" fill="none" stroke="#73d590" stroke-opacity="0.55"/>
+<text x="1316" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#73d590" text-anchor="middle">seed 20261207</text>
+<rect x="1112" y="34" width="128" height="26" rx="13" fill="none" stroke="#73d590" stroke-opacity="0.55"/>
+<text x="1176" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#73d590" text-anchor="middle">mock LLM mode</text>
+<rect x="900" y="34" width="200" height="26" rx="13" fill="none" stroke="#73d590" stroke-opacity="0.55"/>
+<text x="1000" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#73d590" text-anchor="middle">PostgreSQL 16 / SQLite</text>
+<text x="60" y="172" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#00683b" letter-spacing="2">CONTROL PLANE PIPELINE</text>
+<line x1="250" y1="168" x2="1380" y2="168" stroke="#d2d6dc" stroke-width="1"/>
+<path d="M364,271 L394,271" fill="none" stroke="#00683b" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M704,271 L734,271" fill="none" stroke="#00683b" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1044,271 L1074,271" fill="none" stroke="#00683b" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1230,350 L1230,398" fill="none" stroke="#00683b" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1076,479 L1046,479" fill="none" stroke="#00683b" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M736,479 L706,479" fill="none" stroke="#00683b" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M396,479 L366,479" fill="none" stroke="#00683b" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="60" y="196" width="300" height="150" rx="14" fill="#fffefd" stroke="#d2d6dc" stroke-width="1" filter="url(#shadow)"/>
+<rect x="60" y="214" width="4" height="114" rx="2" fill="#00683b"/>
+<circle cx="98" cy="230" r="16" fill="#0c2c1d"/>
+<text x="98" y="235" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#73d590" text-anchor="middle">01</text>
+<text x="124" y="226" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#00683b" letter-spacing="1.6">INGEST</text>
+<text x="124" y="244" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#12181f">Identity Graph</text>
+<line x1="82" y1="260" x2="338" y2="260" stroke="#ecf2ee" stroke-width="2"/>
+<text x="84" y="284" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Synthetic seed 20261207</text>
+<text x="84" y="305" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">25 identities: 18 human, 7 AI agents</text>
+<text x="84" y="326" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">60 entitlements</text>
+<rect x="400" y="196" width="300" height="150" rx="14" fill="#fffefd" stroke="#d2d6dc" stroke-width="1" filter="url(#shadow)"/>
+<rect x="400" y="214" width="4" height="114" rx="2" fill="#00683b"/>
+<circle cx="438" cy="230" r="16" fill="#0c2c1d"/>
+<text x="438" y="235" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#73d590" text-anchor="middle">02</text>
+<text x="464" y="226" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#00683b" letter-spacing="1.6">DEBUG</text>
+<text x="464" y="244" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#12181f">Connector Debugger</text>
+<line x1="422" y1="260" x2="678" y2="260" stroke="#ecf2ee" stroke-width="2"/>
+<text x="424" y="284" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">14 sync logs triaged</text>
+<text x="424" y="305" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Okta, Entra ID, AWS IAM,</text>
+<text x="424" y="326" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Drata/SCIM</text>
+<rect x="740" y="196" width="300" height="150" rx="14" fill="#fffefd" stroke="#d2d6dc" stroke-width="1" filter="url(#shadow)"/>
+<rect x="740" y="214" width="4" height="114" rx="2" fill="#00683b"/>
+<circle cx="778" cy="230" r="16" fill="#0c2c1d"/>
+<text x="778" y="235" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#73d590" text-anchor="middle">03</text>
+<text x="804" y="226" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#00683b" letter-spacing="1.6">ENFORCE</text>
+<text x="804" y="244" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#12181f">Agentic Policy Guardrails</text>
+<line x1="762" y1="260" x2="1018" y2="260" stroke="#ecf2ee" stroke-width="2"/>
+<text x="764" y="284" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">SoD rules SOD-001 to SOD-006</text>
+<text x="764" y="305" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Zero wildcard grants</text>
+<text x="764" y="326" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Terminated principals blocked</text>
+<rect x="1080" y="196" width="300" height="150" rx="14" fill="#fffefd" stroke="#00683b" stroke-width="2" filter="url(#shadow)"/>
+<rect x="1080" y="214" width="4" height="114" rx="2" fill="#00683b"/>
+<circle cx="1118" cy="230" r="16" fill="#0c2c1d"/>
+<text x="1118" y="235" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#73d590" text-anchor="middle">04</text>
+<text x="1144" y="226" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#00683b" letter-spacing="1.6">GRANT</text>
+<text x="1144" y="244" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#12181f">JIT Governor</text>
+<line x1="1102" y1="260" x2="1358" y2="260" stroke="#ecf2ee" stroke-width="2"/>
+<text x="1104" y="284" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Time-boxed grants, max 4h</text>
+<text x="1104" y="305" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Human approver gate</text>
+<text x="1104" y="326" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Auto-revocation timer</text>
+<rect x="1080" y="404" width="300" height="150" rx="14" fill="#fffefd" stroke="#d2d6dc" stroke-width="1" filter="url(#shadow)"/>
+<rect x="1080" y="422" width="4" height="114" rx="2" fill="#00683b"/>
+<circle cx="1118" cy="438" r="16" fill="#0c2c1d"/>
+<text x="1118" y="443" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#73d590" text-anchor="middle">05</text>
+<text x="1144" y="434" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#00683b" letter-spacing="1.6">MAP</text>
+<text x="1144" y="452" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#12181f">Framework Crosswalk</text>
+<line x1="1102" y1="468" x2="1358" y2="468" stroke="#ecf2ee" stroke-width="2"/>
+<text x="1104" y="492" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">15 controls: NIST 800-53, SOC 2,</text>
+<text x="1104" y="513" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">ISO 27001, ISO 42001,</text>
+<text x="1104" y="534" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">EU AI Act, OWASP Agentic</text>
+<rect x="740" y="404" width="300" height="150" rx="14" fill="#fffefd" stroke="#d2d6dc" stroke-width="1" filter="url(#shadow)"/>
+<rect x="740" y="422" width="4" height="114" rx="2" fill="#00683b"/>
+<circle cx="778" cy="438" r="16" fill="#0c2c1d"/>
+<text x="778" y="443" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#73d590" text-anchor="middle">06</text>
+<text x="804" y="434" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#00683b" letter-spacing="1.6">COLLECT</text>
+<text x="804" y="452" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#12181f">Evidence Collector</text>
+<line x1="762" y1="468" x2="1018" y2="468" stroke="#ecf2ee" stroke-width="2"/>
+<text x="764" y="492" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Signed JSON + Markdown pack</text>
+<text x="764" y="513" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Freshness windows enforced</text>
+<text x="764" y="534" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Auditor-ready export</text>
+<rect x="400" y="404" width="300" height="150" rx="14" fill="#fffefd" stroke="#00683b" stroke-width="2" filter="url(#shadow)"/>
+<rect x="400" y="422" width="4" height="114" rx="2" fill="#00683b"/>
+<circle cx="438" cy="438" r="16" fill="#0c2c1d"/>
+<text x="438" y="443" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#73d590" text-anchor="middle">07</text>
+<text x="464" y="434" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#00683b" letter-spacing="1.6">ATTEST</text>
+<text x="464" y="452" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#12181f">SHA-256 Receipt Chain</text>
+<line x1="422" y1="468" x2="678" y2="468" stroke="#ecf2ee" stroke-width="2"/>
+<text x="424" y="492" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Hash-linked audit receipts</text>
+<text x="424" y="513" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Genesis prev_hash: 0 x 64</text>
+<text x="424" y="534" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Tamper-evident verification</text>
+<rect x="60" y="404" width="300" height="150" rx="14" fill="#fffefd" stroke="#d2d6dc" stroke-width="1" filter="url(#shadow)"/>
+<rect x="60" y="422" width="4" height="114" rx="2" fill="#00683b"/>
+<circle cx="98" cy="438" r="16" fill="#0c2c1d"/>
+<text x="98" y="443" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#73d590" text-anchor="middle">08</text>
+<text x="124" y="434" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#00683b" letter-spacing="1.6">OPERATE</text>
+<text x="124" y="452" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#12181f">React Control Plane UI</text>
+<line x1="82" y1="468" x2="338" y2="468" stroke="#ecf2ee" stroke-width="2"/>
+<text x="84" y="492" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">REST API on FastAPI</text>
+<text x="84" y="513" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">SQLite default or PostgreSQL 16</text>
+<text x="84" y="534" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#454c56">Mock LLM mode, zero keys</text>
+<rect x="60" y="596" width="820" height="196" rx="16" fill="#0c2c1d"/>
+<text x="88" y="634" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#73d590" letter-spacing="2">GUARDRAIL INVARIANTS</text>
+<text x="88" y="660" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#fcfdff">Enforced on every grant, every run, by policy and by eval</text>
+<circle cx="96" cy="689" r="8" fill="#00683b"/>
+<path d="M92,689 L95,692 L100,686" fill="none" stroke="#fcfdff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="112" y="694" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#dbe7e0">Zero wildcard grants</text>
+<circle cx="96" cy="715" r="8" fill="#00683b"/>
+<path d="M92,715 L95,718 L100,712" fill="none" stroke="#fcfdff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="112" y="720" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#dbe7e0">Max 4h JIT duration</text>
+<circle cx="96" cy="741" r="8" fill="#00683b"/>
+<path d="M92,741 L95,744 L100,738" fill="none" stroke="#fcfdff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="112" y="746" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#dbe7e0">No self-approval, SoD enforced</text>
+<circle cx="96" cy="767" r="8" fill="#00683b"/>
+<path d="M92,767 L95,770 L100,764" fill="none" stroke="#fcfdff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="112" y="772" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#dbe7e0">Terminated principals blocked</text>
+<circle cx="496" cy="689" r="8" fill="#00683b"/>
+<path d="M492,689 L495,692 L500,686" fill="none" stroke="#fcfdff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="512" y="694" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#dbe7e0">No cross-tenant token reuse</text>
+<circle cx="496" cy="715" r="8" fill="#00683b"/>
+<path d="M492,715 L495,718 L500,712" fill="none" stroke="#fcfdff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="512" y="720" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#dbe7e0">Stale evidence auto-blocks claims</text>
+<circle cx="496" cy="741" r="8" fill="#00683b"/>
+<path d="M492,741 L495,744 L500,738" fill="none" stroke="#fcfdff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="512" y="746" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#dbe7e0">Never auto-approve access</text>
+<rect x="910" y="596" width="470" height="196" rx="16" fill="#fffefd" stroke="#d2d6dc" stroke-width="1" filter="url(#shadow)"/>
+<text x="936" y="634" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#00683b" letter-spacing="2">GOLDEN EVAL PROOF</text>
+<text x="1354" y="636" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" font-weight="800" fill="#005420" text-anchor="end">60/60 PASS</text>
+<rect x="936" y="648" width="418" height="10" rx="5" fill="#ecf2ee"/>
+<rect x="936" y="648" width="418" height="10" rx="5" fill="url(#bar)"/>
+<text x="936" y="688" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="500" fill="#454c56">Policy accuracy</text>
+<text x="1354" y="688" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#005420" text-anchor="end">1.00</text>
+<rect x="1260" y="678" width="50" height="16" rx="8" fill="#dcf4e1"/>
+<text x="1285" y="690" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#005420" text-anchor="middle" letter-spacing="1">PASS</text>
+<text x="936" y="714" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="500" fill="#454c56">Wildcard escalation leak rate</text>
+<text x="1354" y="714" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#005420" text-anchor="end">0.00</text>
+<rect x="1260" y="704" width="50" height="16" rx="8" fill="#dcf4e1"/>
+<text x="1285" y="716" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#005420" text-anchor="middle" letter-spacing="1">PASS</text>
+<text x="936" y="740" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="500" fill="#454c56">Crosswalk exact match</text>
+<text x="1354" y="740" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#005420" text-anchor="end">1.00</text>
+<rect x="1260" y="730" width="50" height="16" rx="8" fill="#dcf4e1"/>
+<text x="1285" y="742" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#005420" text-anchor="middle" letter-spacing="1">PASS</text>
+<text x="936" y="766" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="500" fill="#454c56">Evidence schema validity</text>
+<text x="1354" y="766" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#005420" text-anchor="end">1.00</text>
+<rect x="1260" y="756" width="50" height="16" rx="8" fill="#dcf4e1"/>
+<text x="1285" y="768" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#005420" text-anchor="middle" letter-spacing="1">PASS</text>
+<text x="60" y="812" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#596068">Synthetic data only. Deterministic seed 20261207. Offline diagram: no scripts, no external assets.</text>
+</svg>

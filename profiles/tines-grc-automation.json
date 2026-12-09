@@ -1,0 +1,76 @@
+{
+  "id": "tines-grc-automation",
+  "name": "Security Workflow GRC",
+  "archetype": "Security Workflow GRC (Tines)",
+  "target_companies": [
+    "Tines"
+  ],
+  "tagline": "Stale SOC 2 evidence auto-blocks customer questionnaire claims while the vendor review queue waits on a human.",
+  "primary_workflow": "Expiring SOC 2 evidence auto-blocking customer questionnaire claims, vendor review queue behind human approval.",
+  "default_tab": "crosswalk",
+  "featured_jit_request_id": "jit-002",
+  "featured_connector_log_id": "conn-06",
+  "featured_frameworks": [
+    "SOC 2",
+    "ISO 27001",
+    "NIST 800-53"
+  ],
+  "kri_focus": [
+    "expired_evidence_controls",
+    "pending_jit_count",
+    "drifting_controls"
+  ],
+  "banner_metric": {
+    "label": "Questionnaire claims auto-blocked",
+    "value": "2 stale controls",
+    "status": "warn"
+  },
+  "guided_tour_highlights": [
+    {
+      "step": 1,
+      "title": "Stale evidence detected",
+      "tab": "crosswalk",
+      "detail": "AU-6 (120 of 90 days) and SA-9 (405 of 365 days) are past freshness windows."
+    },
+    {
+      "step": 2,
+      "title": "Claims auto-blocked",
+      "tab": "crosswalk",
+      "detail": "Questionnaire answers relying on those controls are marked blocked_stale_evidence."
+    },
+    {
+      "step": 3,
+      "title": "Vendor review queue",
+      "tab": "jit",
+      "detail": "jit-002 waits for a human approver; agents and self-approval are refused with HTTP 409."
+    },
+    {
+      "step": 4,
+      "title": "Throttled sign-in feed",
+      "tab": "connectors",
+      "detail": "conn-06 hit HTTP 429; the debugger recommends Retry-After backoff and delta queries."
+    }
+  ],
+  "focus": {
+    "identity_ids": [
+      "id-hu-13",
+      "id-hu-03",
+      "id-hu-07",
+      "id-ag-05"
+    ],
+    "jit_request_ids": [
+      "jit-002",
+      "jit-010"
+    ],
+    "connector_ids": [
+      "conn-06",
+      "conn-08",
+      "conn-14"
+    ],
+    "control_ids": [
+      "AU-6",
+      "SA-9",
+      "CA-7"
+    ]
+  }
+}

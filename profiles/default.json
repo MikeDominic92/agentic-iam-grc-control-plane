@@ -1,0 +1,77 @@
+{
+  "id": "default",
+  "name": "AegisJIT Control Plane",
+  "archetype": "Agentic IAM and Multi-Framework GRC Control Plane",
+  "target_companies": [
+    "Any identity, GRC, or security automation team"
+  ],
+  "tagline": "Govern human and AI agent access with time-bound grants, human approval, and hash-chained proof.",
+  "primary_workflow": "Review the entitlement graph, block an AI agent wildcard request, diagnose a broken connector, and export a signed evidence pack.",
+  "default_tab": "entitlements",
+  "featured_jit_request_id": "jit-001",
+  "featured_connector_log_id": "conn-01",
+  "featured_frameworks": [
+    "NIST 800-53",
+    "SOC 2",
+    "ISO 27001",
+    "ISO 42001",
+    "EU AI Act",
+    "OWASP Agentic"
+  ],
+  "kri_focus": [
+    "wildcard_entitlements",
+    "standing_admin_count",
+    "terminated_active_drift_count",
+    "pending_jit_count"
+  ],
+  "banner_metric": {
+    "label": "Wildcard escalation leak rate",
+    "value": "0.00",
+    "status": "pass"
+  },
+  "guided_tour_highlights": [
+    {
+      "step": 1,
+      "title": "Map every principal",
+      "tab": "entitlements",
+      "detail": "25 identities, 7 of them AI agents, with 4 standing wildcard grants flagged as drift."
+    },
+    {
+      "step": 2,
+      "title": "Block the wildcard",
+      "tab": "jit",
+      "detail": "Atlas Deploy Agent asks for *:* and is auto-blocked by SOD-001 with a least-privilege recommendation."
+    },
+    {
+      "step": 3,
+      "title": "Debug the sync",
+      "tab": "connectors",
+      "detail": "Okta SCIM stopped at 1,000 of 1,840 users; the debugger isolates a pagination cutoff."
+    },
+    {
+      "step": 4,
+      "title": "Prove it",
+      "tab": "architecture",
+      "detail": "60/60 golden evals with a 0.00 wildcard leak rate and a verifiable SHA-256 receipt chain."
+    }
+  ],
+  "focus": {
+    "identity_ids": [
+      "id-ag-01",
+      "id-hu-16"
+    ],
+    "jit_request_ids": [
+      "jit-001",
+      "jit-002"
+    ],
+    "connector_ids": [
+      "conn-01",
+      "conn-04"
+    ],
+    "control_ids": [
+      "AC-6",
+      "AC-2",
+      "AU-6"
+    ]
+  }
+}

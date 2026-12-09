@@ -1,0 +1,77 @@
+{
+  "id": "principal-ccm-controls",
+  "name": "Continuous Controls Monitoring",
+  "archetype": "Continuous Controls Monitoring (Principal)",
+  "target_companies": [
+    "Principal"
+  ],
+  "tagline": "Deterministic SQL control tests catch a terminated user with live access and trace every KRI to source rows.",
+  "primary_workflow": "Terminated user with active entitlement caught by deterministic control test, KRI drill-down to source rows.",
+  "default_tab": "entitlements",
+  "featured_jit_request_id": "jit-004",
+  "featured_connector_log_id": "conn-08",
+  "featured_frameworks": [
+    "NIST 800-53",
+    "SOC 2",
+    "ISO 27001"
+  ],
+  "kri_focus": [
+    "terminated_active_drift_count",
+    "standing_admin_count",
+    "wildcard_entitlements"
+  ],
+  "banner_metric": {
+    "label": "CCM control tests passing",
+    "value": "10 of 15",
+    "status": "warn"
+  },
+  "guided_tour_highlights": [
+    {
+      "step": 1,
+      "title": "Control test fires",
+      "tab": "entitlements",
+      "detail": "AC-2 SQL check returns id-hu-16 and id-hu-17: terminated with active entitlements."
+    },
+    {
+      "step": 2,
+      "title": "KRI lineage",
+      "tab": "crosswalk",
+      "detail": "Every KRI links to its ccm_sql_check and the exact failing_source_ids it returned."
+    },
+    {
+      "step": 3,
+      "title": "Toxic combination",
+      "tab": "jit",
+      "detail": "jit-004: the audit admin asks for PROD_DEPLOY and SOD-003 blocks the conflict."
+    },
+    {
+      "step": 4,
+      "title": "Schema drift guard",
+      "tab": "connectors",
+      "detail": "conn-08: the control test feed changed schema, blanking control owners until remapped."
+    }
+  ],
+  "focus": {
+    "identity_ids": [
+      "id-hu-16",
+      "id-hu-17",
+      "id-hu-05",
+      "id-hu-06"
+    ],
+    "jit_request_ids": [
+      "jit-004",
+      "jit-005"
+    ],
+    "connector_ids": [
+      "conn-08",
+      "conn-05",
+      "conn-11"
+    ],
+    "control_ids": [
+      "AC-2",
+      "AC-5",
+      "AU-9",
+      "CA-7"
+    ]
+  }
+}
