@@ -1,0 +1,96 @@
+{
+  "generated_at": "2026-12-09T19:12:55.221Z",
+  "totals": {
+    "console_errors": 0,
+    "horizontal_overflow": 0,
+    "clipped_header_controls": 0,
+    "mobile_touch_targets_below_44": 0
+  },
+  "frames": [
+    {
+      "file": "1440x900-light-entitlements.png",
+      "width": 1440,
+      "height": 900,
+      "theme": "light",
+      "tab": "entitlements",
+      "console_errors": [],
+      "horizontal_overflow_px": 0,
+      "header_controls": 4,
+      "clipped_header_controls": [],
+      "small_touch_targets": [],
+      "fonts": {
+        "sans": true,
+        "mono": true
+      },
+      "api_mode": "live"
+    },
+    {
+      "file": "1440x900-dark-entitlements.png",
+      "width": 1440,
+      "height": 900,
+      "theme": "dark",
+      "tab": "entitlements",
+      "console_errors": [],
+      "horizontal_overflow_px": 0,
+      "header_controls": 4,
+      "clipped_header_controls": [],
+      "small_touch_targets": [],
+      "fonts": {
+        "sans": true,
+        "mono": true
+      },
+      "api_mode": "live"
+    },
+    {
+      "file": "1440x900-light-jit.png",
+      "width": 1440,
+      "height": 900,
+      "theme": "light",
+      "tab": "jit",
+      "console_errors": [],
+      "horizontal_overflow_px": 0,
+      "header_controls": 4,
+      "clipped_header_controls": [],
+      "small_touch_targets": [],
+      "fonts": {
+        "sans": true,
+        "mono": true
+      },
+      "api_mode": "live"
+    },
+    {
+      "file": "390x844-light-entitlements.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "tab": "entitlements",
+      "console_errors": [],
+      "horizontal_overflow_px": 0,
+      "header_controls": 4,
+      "clipped_header_controls": [],
+      "small_touch_targets": [],
+      "fonts": {
+        "sans": true,
+        "mono": true
+      },
+      "api_mode": "live"
+    },
+    {
+      "file": "390x844-dark-entitlements.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "tab": "entitlements",
+      "console_errors": [],
+      "horizontal_overflow_px": 0,
+      "header_controls": 4,
+      "clipped_header_controls": [],
+      "small_touch_targets": [],
+      "fonts": {
+        "sans": true,
+        "mono": true
+      },
+      "api_mode": "live"
+    }
+  ]
+}

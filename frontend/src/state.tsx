@@ -38,6 +38,9 @@ export interface AppState {
   goTo: (tab: TabId, focus?: Omit<Focus, 'nonce'>) => void;
   /** True when rendered via ?export=card for the static executive architecture card. */
   exportCard: boolean;
+  /** Increments whenever the operator asks for identity search (top bar trigger or '/'). */
+  searchNonce: number;
+  requestSearch: () => void;
   refresh: (parts?: Array<'identities' | 'crosswalk' | 'receipts' | 'health'>) => Promise<void>;
 }
 

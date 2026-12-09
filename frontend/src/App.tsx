@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Tabs } from '@base-ui/react/tabs';
-import { ChevronDown, ClipboardCheck, Compass, Moon, RotateCcw, Sun, Check } from 'lucide-react';
+import { Popover } from '@base-ui/react/popover';
+import { Check, ChevronDown, ClipboardCheck, Compass, FlaskConical, Moon, RotateCcw, Search, Sun } from 'lucide-react';
 import { api, detectApiMode, type ApiMode } from './api/client';
 import type {
   ConnectorsResponse,
@@ -27,7 +28,7 @@ const TAB_META: Record<TabId, { label: string; num: string }> = {
   jit: { label: 'JIT Approval Desk', num: '02' },
   connectors: { label: 'Connector Debugger', num: '03' },
   crosswalk: { label: 'Crosswalk & Evidence', num: '04' },
-  architecture: { label: 'Architecture & Proof', num: '05' },
+  architecture: { label: 'Architecture', num: '05' },
 };
 
 const DEFAULT_PROFILE = 'conductorone-agentic-iga';
@@ -51,6 +52,8 @@ export function App() {
   const [evalsOpen, setEvalsOpen] = useState(false);
   const [resetState, setResetState] = useState<'idle' | 'busy' | 'done'>('idle');
   const [statusMsg, setStatusMsg] = useState('');
+  const [labOpen, setLabOpen] = useState(false);
+  const [searchNonce, setSearchNonce] = useState(0);
   const loadSeq = useRef(0);
   const profileRef = useRef(profileId);
   profileRef.current = profileId;
@@ -139,6 +142,26 @@ export function App() {
     [changeTab],
   );
 
+  const requestSearch = useCallback(() => {
+    changeTab('entitlements');
+    setSearchNonce((n) => n + 1);
+  }, [changeTab]);
+
+  /* Global shortcut: '/' jumps to identity search unless the operator is already typing. */
+  useEffect(() => {
+    if (exportCard) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      requestSearch();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [exportCard, requestSearch]);
+
   const onProfileChange = (id: string) => {
     setProfileId(id);
     writeParams({ profile: id });
@@ -156,7 +179,7 @@ export function App() {
       const res = await api.reset();
       await Promise.allSettled([loadProfile(profileRef.current), refresh(['receipts', 'health'])]);
       setResetState('done');
-      setStatusMsg(`Demo data reset to seed ${res.seed}. Receipt chain ${res.receipt_chain.valid ? 'VALID' : 'INVALID'} with ${res.receipt_chain.count} receipts.`);
+      setStatusMsg(`Workspace reset to seed ${res.seed}. Receipt chain ${res.receipt_chain.valid ? 'VALID' : 'INVALID'} with ${res.receipt_chain.count} receipts.`);
       window.setTimeout(() => setResetState('idle'), 2400);
     } catch {
       setResetState('idle');
@@ -185,6 +208,8 @@ export function App() {
     goTo,
     refresh,
     exportCard,
+    searchNonce,
+    requestSearch,
   };
 
   const ready = loadedProfile === profileId;
@@ -214,58 +239,109 @@ export function App() {
         ) : (
           <header className="chrome surface-chrome" data-testid="top-chrome">
             <div className="container-x chrome-inner">
-              <div className="brand chrome-brand">
-                <ShieldEmblem />
-                <div className="brand-text">
-                  <span className="brand-title">AegisJIT</span>
-                  <span className="brand-sub tabular-nums">
-                    {apiMode === 'live' ? 'Live API' : apiMode === 'mock' ? 'In-browser engine' : 'Connecting'} · seed 20261207
-                  </span>
-                </div>
+              <div className="brand">
+                <ShieldEmblem size={26} />
+                <span className="brand-title">AegisJIT</span>
               </div>
 
-              <div className="chrome-controls">
-                <label className="chrome-profile select-wrap">
-                  <span className="sr-only">Scenario profile</span>
-                  <select
-                    className="select"
-                    aria-label="Scenario profile"
-                    data-testid="profile-switcher"
-                    value={profileId}
-                    onChange={(e) => onProfileChange(e.target.value)}
-                  >
-                    {(profiles.length ? profiles : [{ id: profileId, label: 'Loading profiles' } as Profile]).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="select-chevron" size={18} aria-hidden="true" />
-                </label>
-                <div className="chrome-actions">
-                  <button type="button" className="btn btn-quiet" onClick={() => setTourOpen(true)} data-testid="open-tour">
-                    <Compass size={17} aria-hidden="true" />
-                    <span className="label-long">90s Guided Tour</span>
-                    <span className="label-short">90s Tour</span>
-                  </button>
-                  <button type="button" className="btn btn-quiet" onClick={() => setEvalsOpen(true)} data-testid="open-evals">
-                    <ClipboardCheck size={17} aria-hidden="true" />
-                    <span className="label-long">Eval Status</span>
-                    <span className="label-short">Evals</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-quiet"
-                    onClick={onReset}
-                    disabled={resetState === 'busy'}
-                    data-testid="reset-demo"
-                  >
-                    {resetState === 'done' ? <Check size={17} aria-hidden="true" /> : <RotateCcw size={17} aria-hidden="true" />}
-                    <span className="label-long">{resetState === 'done' ? 'Reset Complete' : 'Reset Demo Data'}</span>
-                    <span className="label-short">{resetState === 'done' ? 'Done' : 'Reset'}</span>
-                  </button>
-                </div>
-              </div>
+              <label className="chrome-workspace select-wrap">
+                <span className="workspace-prefix" aria-hidden="true">
+                  Workspace
+                </span>
+                <select
+                  className="select select-workspace"
+                  aria-label="Workspace"
+                  data-testid="profile-switcher"
+                  value={profileId}
+                  onChange={(e) => onProfileChange(e.target.value)}
+                >
+                  {(profiles.length ? profiles : [{ id: profileId, label: 'Loading workspaces' } as Profile]).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="select-chevron" size={16} aria-hidden="true" />
+              </label>
+
+              <button type="button" className="search-trigger" onClick={requestSearch} data-testid="quick-search" aria-label="Search identities" aria-keyshortcuts="/">
+                <Search size={16} aria-hidden="true" />
+                <span className="search-trigger-label">Search identities</span>
+                <kbd className="kbd" aria-hidden="true">
+                  /
+                </kbd>
+              </button>
+
+              <Popover.Root open={labOpen} onOpenChange={setLabOpen}>
+                <Popover.Trigger className="btn btn-quiet lab-trigger" data-testid="audit-lab-trigger" aria-label="Audit & Lab">
+                  <FlaskConical size={16} aria-hidden="true" />
+                  <span className="lab-trigger-label">Audit & Lab</span>
+                  <ChevronDown size={15} aria-hidden="true" className="lab-chevron" />
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={8} className="lab-positioner">
+                    <Popover.Popup className="lab-popup" data-testid="audit-lab">
+                      <Popover.Title className="lab-title">Audit & Lab</Popover.Title>
+                      <Popover.Description className="lab-desc">Deterministic demo controls and live proof status.</Popover.Description>
+                      <dl className="lab-status tabular-nums" data-testid="lab-status">
+                        <div>
+                          <dt>Engine</dt>
+                          <dd data-testid="lab-engine">{apiMode === 'live' ? 'Live API' : apiMode === 'mock' ? 'In-browser engine' : 'Connecting'}</dd>
+                        </div>
+                        <div>
+                          <dt>Seed</dt>
+                          <dd className="mono">20261207</dd>
+                        </div>
+                        <div>
+                          <dt>Receipt chain</dt>
+                          <dd className={receipts?.valid ? 'ok' : 'bad'}>
+                            {receipts ? `${receipts.valid ? 'VALID' : 'INVALID'} · ${receipts.count}` : 'Checking'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Golden evals</dt>
+                          <dd className="mono">{evals ? `${evals.passed_cases}/${evals.total_cases}` : 'Loading'}</dd>
+                        </div>
+                      </dl>
+                      <div className="lab-actions">
+                        <button
+                          type="button"
+                          className="lab-item"
+                          onClick={() => {
+                            setLabOpen(false);
+                            setTourOpen(true);
+                          }}
+                          data-testid="open-tour"
+                        >
+                          <Compass size={16} aria-hidden="true" />
+                          <span>90s Guided Tour</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="lab-item"
+                          onClick={() => {
+                            setLabOpen(false);
+                            setEvalsOpen(true);
+                          }}
+                          data-testid="open-evals"
+                        >
+                          <ClipboardCheck size={16} aria-hidden="true" />
+                          <span>Eval Status</span>
+                        </button>
+                        <button type="button" className="lab-item" onClick={onReset} disabled={resetState === 'busy'} data-testid="reset-demo">
+                          {resetState === 'done' ? <Check size={16} aria-hidden="true" /> : <RotateCcw size={16} aria-hidden="true" />}
+                          <span>{resetState === 'done' ? 'Workspace Reset' : resetState === 'busy' ? 'Resetting' : 'Reset Workspace'}</span>
+                        </button>
+                      </div>
+                      {statusMsg && (
+                        <p className="lab-note tabular-nums" data-testid="lab-note">
+                          {statusMsg}
+                        </p>
+                      )}
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
 
               <button
                 type="button"
@@ -276,7 +352,7 @@ export function App() {
                 data-testid="theme-toggle"
                 title={theme === 'dark' ? 'Day mode' : 'Night mode'}
               >
-                {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+                {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
               </button>
             </div>
           </header>
@@ -303,12 +379,12 @@ export function App() {
           <main className="main" data-ready={ready ? 'true' : 'false'}>
             <div className="container-x">
               {!exportCard && (
-                <p className="sr-status chrome-status" role="status" aria-live="polite" data-testid="status-line">
+                <p className="sr-only" role="status" aria-live="polite" data-testid="status-line">
                   {statusMsg}
                 </p>
               )}
               {TABS.map((t) => (
-                <Tabs.Panel key={t} value={t} className="outline-none" tabIndex={-1}>
+                <Tabs.Panel key={t} value={t} className="tab-panel" tabIndex={-1}>
                   {t === 'entitlements' && <EntitlementsView />}
                   {t === 'jit' && <JitDeskView />}
                   {t === 'connectors' && <ConnectorsView />}

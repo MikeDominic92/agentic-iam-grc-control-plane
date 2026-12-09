@@ -25,6 +25,7 @@ import {
   type SeedJitRequest,
 } from './seedData';
 import { canonicalJson, hmacSha256Hex, sha256Hex } from './sha256';
+import { leastPrivilegeActions } from '../lib/policy';
 import type {
   ConnectorDebugBody,
   ConnectorDebugResponse,
@@ -57,6 +58,7 @@ import type {
   ReceiptChainStatus,
   ReceiptsVerifyResponse,
   ResetResponse,
+  SourceSystem,
   Severity,
 } from './types';
 
@@ -168,13 +170,6 @@ const DECISION_PRIORITY: PolicyDecision[] = [
   'BLOCKED_DURATION',
 ];
 
-const LEAST_PRIVILEGE_DEFAULTS: Record<string, string> = {
-  'AWS IAM': 'ReadOnlyAccess scoped to the named resource ARN',
-  Okta: 'okta.users.read',
-  'Entra ID': 'User.Read.All',
-  Drata: 'drata.evidence.read',
-};
-
 export function evaluatePolicy(input: {
   identity_id: string;
   system: string;
@@ -229,7 +224,7 @@ export function evaluatePolicy(input: {
     policy_decision: decision,
     blocked_rules: hits.map((h) => h.rule),
     reasons,
-    recommended_scope: wildcard ? LEAST_PRIVILEGE_DEFAULTS[input.system] ?? 'Named read-only action' : input.scope,
+    recommended_scope: wildcard ? leastPrivilegeActions(input.system as SourceSystem, input.resource, input.scope).join(',') : input.scope,
     max_allowed_hours: MAX_JIT_HOURS,
     risk_score: Math.max(5, Math.min(99, Math.round(risk))),
   };

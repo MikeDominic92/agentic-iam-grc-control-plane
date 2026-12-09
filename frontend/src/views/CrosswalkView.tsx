@@ -3,7 +3,7 @@ import { Database, Download, FileSignature, ShieldAlert, ShieldCheck } from 'luc
 import { useApp } from '../state';
 import { api, ApiError } from '../api/client';
 import type { EvidenceExportResponse } from '../api/types';
-import { Pill } from '../components/Pill';
+import { Tag } from '../components/Tag';
 import { downloadText, fmtDate, freshnessTone, short } from '../lib/format';
 
 export function CrosswalkView() {
@@ -73,7 +73,7 @@ export function CrosswalkView() {
       </div>
 
       <section className="card surface-matte" aria-label="Control crosswalk matrix">
-        <div className="card-head card-pad">
+        <div className="card-head">
           <h2 className="card-title">6-Framework OSCAL Crosswalk</h2>
           <span className="card-sub tabular-nums">
             {summary.controls} controls · {summary.mappings} mappings · {summary.failing} failing
@@ -129,15 +129,15 @@ export function CrosswalkView() {
                     );
                   })}
                   <td>
-                    <Pill tone={freshnessTone(c.evidence.freshness)}>
+                    <Tag tone={freshnessTone(c.evidence.freshness)}>
                       {c.evidence.freshness[0].toUpperCase() + c.evidence.freshness.slice(1)}
-                    </Pill>
+                    </Tag>
                     <span className="xsmall ink-secondary tabular-nums" style={{ display: 'block', marginTop: 4 }}>
                       {c.evidence.age_days}d · {c.evidence.drata_status}
                     </span>
                   </td>
                   <td>
-                    <Pill tone={c.status === 'pass' ? 'pass' : c.status === 'warn' ? 'warn' : 'block'}>{c.status.toUpperCase()}</Pill>
+                    <Tag tone={c.status === 'pass' ? 'pass' : c.status === 'warn' ? 'warn' : 'block'}>{c.status.toUpperCase()}</Tag>
                   </td>
                 </tr>
               ))}
@@ -160,7 +160,7 @@ export function CrosswalkView() {
                     {selected.title} · OSCAL <span className="mono">{selected.oscal_id}</span>
                   </p>
                 </div>
-                <Pill tone={selected.status === 'pass' ? 'pass' : selected.status === 'warn' ? 'warn' : 'block'}>{selected.status.toUpperCase()}</Pill>
+                <Tag tone={selected.status === 'pass' ? 'pass' : selected.status === 'warn' ? 'warn' : 'block'}>{selected.status.toUpperCase()}</Tag>
               </div>
               <dl className="kv">
                 <div>
@@ -240,9 +240,9 @@ export function CrosswalkView() {
                   <div>
                     <dt>Claim status</dt>
                     <dd>
-                      <Pill tone={bundle.questionnaire_claim_status === 'CLEAR' ? 'pass' : 'block'} testId="bundle-claim-status">
+                      <Tag tone={bundle.questionnaire_claim_status === 'CLEAR' ? 'pass' : 'block'} testId="bundle-claim-status">
                         {bundle.questionnaire_claim_status}
-                      </Pill>
+                      </Tag>
                     </dd>
                   </div>
                   <div>
@@ -268,7 +268,7 @@ export function CrosswalkView() {
                 <pre className="code-block" style={{ maxHeight: 160 }}>
                   <code>{bundle.markdown_report.slice(0, 1200)}</code>
                 </pre>
-                <div className="filter-bar">
+                <div className="action-row">
                   <button
                     type="button"
                     className="btn"

@@ -114,18 +114,23 @@ async function contrastReport(page: Page, selectors: string[]) {
 
 const CONTRAST_SELECTORS = [
   '.brand-title',
-  '.brand-sub',
+  '.workspace-prefix',
+  '.search-trigger',
+  '.lab-trigger',
   '.view-title',
   '.view-lede',
   '.card-title',
   '.card-sub',
-  '.kpi-label',
-  '.kpi-value',
-  '.kpi-note',
-  '.pill',
+  '.posture-label',
+  '.posture-value',
+  '.posture-note',
+  '.tag',
   '.btn-primary',
   '.btn-quiet',
-  '.chip',
+  '.seg-btn',
+  '.gauge-num',
+  '.diff-line',
+  '.cite-ref',
   '.tab',
   '.row-meta',
   '.field-label',
@@ -356,10 +361,20 @@ test('exports the signed auditor evidence pack', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('opens the 90s guided tour and the eval status drawer', async ({ page }) => {
+test('Audit & Lab popover opens the 90s guided tour and the eval status drawer', async ({ page }) => {
   const errors = trackErrors(page);
   await openApp(page);
+  // Demo controls live only inside the one quiet popover, never loose in the header.
+  await expect(page.getByTestId('open-tour')).toHaveCount(0);
+  await expect(page.getByTestId('reset-demo')).toHaveCount(0);
+  await page.getByTestId('audit-lab-trigger').click();
+  const lab = page.getByTestId('audit-lab');
+  await expect(lab).toBeVisible();
+  await expect(page.getByTestId('lab-status')).toContainText('20261207');
+  await expect(page.getByTestId('lab-engine')).toHaveText(/Live API|In-browser engine/);
+  await expect(lab.getByRole('button')).toHaveText(['90s Guided Tour', 'Eval Status', 'Reset Workspace']);
   await page.getByTestId('open-tour').click();
+  await expect(lab).toBeHidden();
   const tour = page.getByTestId('tour-dialog');
   await expect(tour).toBeVisible();
   await expect(tour.locator('[data-testid^="tour-beat-"]')).toHaveCount(4);
@@ -367,6 +382,7 @@ test('opens the 90s guided tour and the eval status drawer', async ({ page }) =>
   await expect(tour).toBeHidden();
   await expect(page.getByTestId('view-connectors')).toBeVisible();
 
+  await page.getByTestId('audit-lab-trigger').click();
   await page.getByTestId('open-evals').click();
   const drawer = page.getByTestId('eval-drawer');
   await expect(drawer).toBeVisible();

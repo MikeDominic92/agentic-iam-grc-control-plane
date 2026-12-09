@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Download, ShieldCheck } from 'lucide-react';
 import { useApp } from '../state';
-import { Pill } from '../components/Pill';
+import { Tag } from '../components/Tag';
 import { pct } from '../lib/format';
 
 interface Stage {
@@ -261,16 +261,16 @@ export function ArchitectureView() {
         <div>
           <h1 className="arch-title">AegisJIT Control Plane Architecture and Verified Proof</h1>
           <div className="arch-badges">
-            <Pill tone="accent" testId="arch-scenario">
+            <Tag tone="accent" testId="arch-scenario">
               {profile?.label ?? 'Loading scenario'}
-            </Pill>
-            <Pill tone={chainValid ? 'pass' : 'warn'} testId="arch-chain">
+            </Tag>
+            <Tag tone={chainValid ? 'pass' : 'warn'} testId="arch-chain">
               <ShieldCheck size={13} aria-hidden="true" />
               {chainValid ? 'SHA-256 Chain Verified' : 'Verifying chain'}
-            </Pill>
-            <Pill tone="outline" mono>
+            </Tag>
+            <Tag tone="outline" mono>
               <span className="tabular-nums">seed 20261207</span>
-            </Pill>
+            </Tag>
           </div>
         </div>
         {!exportCard && (
@@ -301,7 +301,7 @@ export function ArchitectureView() {
           <rect className="a-bg" x="0" y="0" width="1200" height="330" />
           {LANES.map((l) => (
             <g key={l.label}>
-              <rect className="a-lane" x="12" y={l.y} width="1176" height={l.h} rx="12" />
+              <rect className="a-lane" x="12" y={l.y} width="1176" height={l.h} rx="4" />
               <text className="a-lane-label" x="1170" y={l.y + 20} textAnchor="end">
                 {l.label}
               </text>
@@ -337,9 +337,9 @@ export function ArchitectureView() {
                 onClick={() => setSelected(i)}
                 onKeyDown={(e) => onKey(e, i)}
               >
-                <rect className="a-focus" x={x - 5} y={y - 5} width={NODE_W + 10} height={NODE_H + 10} rx="13" />
-                <rect className="a-node-box" x={x} y={y} width={NODE_W} height={NODE_H} rx="9" />
-                <rect className="a-node-rail" x={x} y={y + 14} width="3" height={NODE_H - 28} rx="1.5" />
+                <rect className="a-focus" x={x - 5} y={y - 5} width={NODE_W + 10} height={NODE_H + 10} rx="6" />
+                <rect className="a-node-box" x={x} y={y} width={NODE_W} height={NODE_H} rx="4" />
+                <rect className="a-node-rail" x={x} y={y + 14} width="3" height={NODE_H - 28} rx="0" />
                 <text className="a-num a-mono" x={x + 16} y={y + 24}>
                   {st.num}
                 </text>
@@ -388,11 +388,11 @@ export function ArchitectureView() {
         <section className="proof-card card surface-matte" aria-label="Live 60-case golden eval scorecard" data-testid="proof-evals">
           <div className="proof-head">
             <h2 className="proof-title">Live 60-Case Golden Eval Scorecard</h2>
-            <Pill tone={evals?.overall_pass ? 'pass' : 'warn'}>
+            <Tag tone={evals?.overall_pass ? 'pass' : 'warn'}>
               <span className="tabular-nums">
                 {evals ? `${evals.passed_cases}/${evals.total_cases} Pass` : 'Loading'}
               </span>
-            </Pill>
+            </Tag>
           </div>
           <div className="proof-grid">
             <ProofMetric value={evals ? `${evals.passed_cases}/${evals.total_cases}` : '...'} label="Golden cases pass" />
@@ -406,7 +406,7 @@ export function ArchitectureView() {
         <section className="proof-card card surface-matte" aria-label="Verified production engineering anchor" data-testid="proof-anchor">
           <div className="proof-head">
             <h2 className="proof-title">Verified Production Engineering Anchor</h2>
-            <Pill tone="outline">Prior shipped system</Pill>
+            <Tag tone="outline">Prior shipped system</Tag>
           </div>
           <div className="proof-grid">
             <ProofMetric value="122" label="Live B2B tickets" />

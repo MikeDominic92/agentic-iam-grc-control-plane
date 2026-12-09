@@ -1,51 +1,115 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Bot, Search, User, KeyRound } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { ToggleGroup } from '@base-ui/react/toggle-group';
+import { Toggle } from '@base-ui/react/toggle';
+import { AlertTriangle, Bot, KeyRound, Search, User, X } from 'lucide-react';
 import { useApp } from '../state';
-import type { Identity } from '../api/types';
-import { Pill } from '../components/Pill';
-import { fmtDate, riskClass } from '../lib/format';
+import type { Entitlement, Identity } from '../api/types';
+import { Tag } from '../components/Tag';
+import { RiskGauge } from '../components/RiskGauge';
+import { PolicyDiff } from '../components/PolicyDiff';
+import { fmtDate } from '../lib/format';
+import type { DiffInput } from '../lib/policy';
 
-type Filter = 'all' | 'ai' | 'human' | 'drift' | 'terminated';
+type Principal = 'all' | 'ai' | 'human';
+type Risk = 'wildcard' | 'admin' | 'terminated' | 'drift';
 
-const FILTERS: Array<{ id: Filter; label: string; test: (i: Identity) => boolean }> = [
+const PRINCIPALS: Array<{ id: Principal; label: string; test: (i: Identity) => boolean }> = [
   { id: 'all', label: 'All', test: () => true },
   { id: 'ai', label: 'AI Agents', test: (i) => i.principal_type === 'ai_agent' },
   { id: 'human', label: 'Humans', test: (i) => i.principal_type === 'human' },
-  {
-    id: 'drift',
-    label: 'Wildcard / Drift',
-    test: (i) => i.wildcard_count > 0 || i.entitlements.some((e) => e.drift_reason),
-  },
-  {
-    id: 'terminated',
-    label: 'Terminated Active',
-    test: (i) => i.status === 'terminated' && i.entitlements.length > 0,
-  },
 ];
 
+const RISKS: Record<Risk, { label: string; test: (i: Identity) => boolean }> = {
+  wildcard: { label: 'Wildcard grants', test: (i) => i.wildcard_count > 0 },
+  admin: { label: 'Standing admins', test: (i) => i.standing_admin_count > 0 },
+  terminated: { label: 'Terminated active', test: (i) => i.status === 'terminated' && i.entitlements.length > 0 },
+  drift: { label: 'Drift findings', test: (i) => i.entitlements.some((e) => e.drift_reason) },
+};
+
+const isTyping = (t: EventTarget | null) => {
+  const el = t as HTMLElement | null;
+  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+};
+
+function WildcardDiff({ identity, ent, profileId, chainHead }: { identity: Identity; ent: Entitlement; profileId: string; chainHead?: string }) {
+  const input = useMemo<DiffInput>(
+    () => ({
+      subjectId: ent.id,
+      principal: { id: identity.id, name: identity.display_name, type: identity.principal_type },
+      system: ent.system,
+      resource: ent.resource,
+      requestedScope: ent.permission,
+      requestedMinutes: 0,
+      decision: 'BLOCKED_WILDCARD',
+      blockedRules: ['SOD-001'],
+      chainHead,
+      profileId,
+    }),
+    [identity, ent, profileId, chainHead],
+  );
+  return <PolicyDiff input={input} testId={`wildcard-diff-${ent.id}`} title="Wildcard refusal: requested vs least privilege" />;
+}
+
 export function EntitlementsView() {
-  const { identities, focus, goTo } = useApp();
-  const [filter, setFilter] = useState<Filter>('all');
+  const { identities, focus, goTo, searchNonce, profileId, receipts } = useApp();
+  const [principal, setPrincipal] = useState<Principal>('all');
+  const [risk, setRisk] = useState<Risk | null>(null);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const rowRefs = useRef(new Map<string, HTMLButtonElement>());
 
   useEffect(() => {
     if (focus.identityId) setSelectedId(focus.identityId);
   }, [focus.nonce, focus.identityId]);
 
+  useEffect(() => {
+    if (searchNonce > 0) {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    }
+  }, [searchNonce]);
+
   const list = useMemo(() => {
     if (!identities) return [];
-    const f = FILTERS.find((x) => x.id === filter)!;
+    const p = PRINCIPALS.find((x) => x.id === principal)!;
     const q = query.trim().toLowerCase();
     return identities.identities
-      .filter(f.test)
+      .filter(p.test)
+      .filter((i) => !risk || RISKS[risk].test(i))
       .filter((i) => !q || `${i.display_name} ${i.email} ${i.department} ${i.title} ${i.id}`.toLowerCase().includes(q))
       .sort((a, b) => b.risk_score - a.risk_score);
-  }, [identities, filter, query]);
+  }, [identities, principal, risk, query]);
+
+  const selected = identities?.identities.find((i) => i.id === selectedId) ?? list[0] ?? null;
+
+  /* j / k step through the visible identity list when the operator is not typing. */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key !== 'j' && e.key !== 'k') || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      if (document.querySelector('[role="dialog"]') || !list.length) return;
+      e.preventDefault();
+      const idx = list.findIndex((i) => i.id === selected?.id);
+      const step = e.key === 'j' ? 1 : -1;
+      const next = list[idx < 0 ? 0 : Math.min(list.length - 1, Math.max(0, idx + step))];
+      setSelectedId(next.id);
+      rowRefs.current.get(next.id)?.scrollIntoView({ block: 'nearest' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [list, selected?.id]);
 
   if (!identities) return <p className="empty">Loading entitlement graph.</p>;
   const s = identities.summary;
-  const selected = identities.identities.find((i) => i.id === selectedId) ?? list[0] ?? null;
+
+  const posture: Array<{ key: string; label: string; value: number; note: string; risk?: Risk; tone?: 'block' | 'warn'; testId?: string }> = [
+    { key: 'identities', label: 'Identities', value: s.identities, note: `${s.humans} human · ${s.ai_agents} AI agent`, testId: 'kpi-identities' },
+    { key: 'entitlements', label: 'Entitlements', value: s.entitlements, note: 'Okta · Entra ID · AWS IAM · Drata', testId: 'kpi-entitlements' },
+    { key: 'wildcard', label: 'Wildcard Grants', value: s.wildcard_grants, note: 'Scopes matching *', risk: 'wildcard', tone: 'block' },
+    { key: 'admin', label: 'Standing Admins', value: s.standing_admins, note: 'Admin with no expiry', risk: 'admin', tone: 'warn' },
+    { key: 'terminated', label: 'Terminated Active', value: s.terminated_active, note: 'Leavers holding access', risk: 'terminated', tone: 'block' },
+    { key: 'drift', label: 'Drift Findings', value: s.drift_findings, note: 'Grants with drift reason', risk: 'drift', tone: 'warn' },
+  ];
 
   return (
     <div className="stack" data-testid="view-entitlements">
@@ -54,79 +118,79 @@ export function EntitlementsView() {
         <p className="view-lede">{identities.profile.headline}</p>
       </header>
 
-      <section className="kpi-ribbon" aria-label="Entitlement summary">
-        <div className="kpi surface-matte">
-          <span className="kpi-label">Identities</span>
-          <span className="kpi-value tabular-nums" data-testid="kpi-identities">{s.identities}</span>
-          <span className="kpi-note tabular-nums">
-            {s.humans} Human / {s.ai_agents} AI Agents
-          </span>
-        </div>
-        <div className="kpi surface-matte">
-          <span className="kpi-label">Entitlements</span>
-          <span className="kpi-value tabular-nums" data-testid="kpi-entitlements">{s.entitlements}</span>
-          <span className="kpi-note">Okta, Entra ID, AWS IAM, Drata</span>
-        </div>
-        <div className="kpi surface-matte">
-          <span className="kpi-label">Wildcard Grants</span>
-          <span className={`kpi-value tabular-nums ${s.wildcard_grants ? 'is-alert' : 'is-pass'}`}>{s.wildcard_grants}</span>
-          <span className="kpi-note">Scopes matching *</span>
-        </div>
-        <div className="kpi surface-matte">
-          <span className="kpi-label">Standing Admins</span>
-          <span className={`kpi-value tabular-nums ${s.standing_admins ? 'is-warn' : 'is-pass'}`}>{s.standing_admins}</span>
-          <span className="kpi-note">Admin without expiry</span>
-        </div>
-        <div className="kpi surface-matte">
-          <span className="kpi-label">Terminated Active</span>
-          <span className={`kpi-value tabular-nums ${s.terminated_active ? 'is-alert' : 'is-pass'}`}>{s.terminated_active}</span>
-          <span className="kpi-note">Leavers holding access</span>
-        </div>
-        <div className="kpi surface-matte">
-          <span className="kpi-label">Drift Findings</span>
-          <span className={`kpi-value tabular-nums ${s.drift_findings ? 'is-warn' : 'is-pass'}`}>{s.drift_findings}</span>
-          <span className="kpi-note">Grants with a drift reason</span>
-        </div>
-      </section>
-
-      <div className="filter-bar" role="group" aria-label="Identity filters">
-        {FILTERS.map((f) => {
-          const count = identities.identities.filter(f.test).length;
+      <section className="posture surface-matte" aria-label="Security posture ledger" data-testid="posture-ledger">
+        {posture.map((c) => {
+          const active = c.risk ? risk === c.risk : c.key === 'identities' && !risk && principal === 'all';
+          const hot = !!c.tone && c.value > 0;
           return (
             <button
-              key={f.id}
+              key={c.key}
               type="button"
-              className="chip"
-              aria-pressed={filter === f.id}
-              onClick={() => setFilter(f.id)}
-              data-testid={`filter-${f.id}`}
+              className={`posture-cell ${hot ? `is-${c.tone}` : ''}`}
+              aria-pressed={active}
+              data-testid={`posture-${c.key}`}
+              onClick={() => {
+                if (c.risk) setRisk(risk === c.risk ? null : c.risk);
+                else {
+                  setRisk(null);
+                  setPrincipal('all');
+                }
+              }}
             >
-              {f.label}
-              <span className="chip-count tabular-nums">{count}</span>
+              <span className="posture-label">{c.label}</span>
+              <span className={`posture-value tabular-nums ${hot ? `ink-${c.tone}` : c.tone ? 'ink-pass' : ''}`} data-testid={c.testId}>
+                {c.value}
+              </span>
+              <span className="posture-note">{c.note}</span>
             </button>
           );
         })}
-        <label className="field" style={{ flex: '1 1 220px', minWidth: 0 }}>
+      </section>
+
+      <div className="toolbar">
+        <ToggleGroup className="seg" aria-label="Principal type" value={[principal]} onValueChange={(v) => v[0] && setPrincipal(v[0] as Principal)}>
+          {PRINCIPALS.map((p) => (
+            <Toggle key={p.id} value={p.id} className="seg-btn" data-testid={`filter-${p.id}`}>
+              {p.label}
+              <span className="seg-count tabular-nums">{identities.identities.filter(p.test).length}</span>
+            </Toggle>
+          ))}
+        </ToggleGroup>
+        {risk && (
+          <button type="button" className="filter-token" onClick={() => setRisk(null)} data-testid="active-risk-filter">
+            <span className="filter-token-key">Filter</span>
+            {RISKS[risk].label}
+            <X size={14} aria-hidden="true" />
+            <span className="sr-only">Clear filter</span>
+          </button>
+        )}
+        <label className="search-field">
+          <Search size={16} aria-hidden="true" className="search-icon" />
           <span className="sr-only">Search identities</span>
-          <span className="select-wrap">
-            <input
-              className="input"
-              type="search"
-              placeholder="Search name, email, department"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="Search identities"
-            />
-            <Search className="select-chevron" size={16} aria-hidden="true" />
-          </span>
+          <input
+            ref={searchRef}
+            className="input search-input"
+            type="search"
+            placeholder="Search name, email, department"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()}
+            aria-label="Search identities"
+            data-testid="identity-search"
+          />
+          <kbd className="kbd search-kbd" aria-hidden="true">
+            /
+          </kbd>
         </label>
       </div>
 
       <div className="split">
         <section className="card surface-matte" aria-label="Identities">
-          <div className="card-head card-pad">
+          <div className="card-head">
             <h2 className="card-title">Identities</h2>
-            <span className="card-sub tabular-nums">{list.length} shown</span>
+            <span className="card-sub tabular-nums">
+              {list.length} shown<span className="key-hint"> · j k to step</span>
+            </span>
           </div>
           {list.length === 0 ? (
             <p className="empty">No identities match this filter.</p>
@@ -136,6 +200,10 @@ export function EntitlementsView() {
                 <li key={i.id}>
                   <button
                     type="button"
+                    ref={(el) => {
+                      if (el) rowRefs.current.set(i.id, el);
+                      else rowRefs.current.delete(i.id);
+                    }}
                     className="row-btn"
                     aria-current={selected?.id === i.id}
                     onClick={() => setSelectedId(i.id)}
@@ -145,12 +213,12 @@ export function EntitlementsView() {
                       {i.principal_type === 'ai_agent' ? <Bot size={15} aria-hidden="true" /> : <User size={15} aria-hidden="true" />}
                       <span className="row-name">{i.display_name}</span>
                     </span>
-                    <span className={`row-side risk ${riskClass(i.risk_score)} tabular-nums`} aria-label={`Risk score ${i.risk_score}`}>
-                      {i.risk_score}
+                    <span className="row-side">
+                      <RiskGauge score={i.risk_score} compact />
                     </span>
                     <span className="row-meta">
-                      <Pill tone={i.principal_type === 'ai_agent' ? 'accent' : 'outline'}>{i.principal_type === 'ai_agent' ? 'AI Agent' : 'Human'}</Pill>
-                      <Pill tone={i.status === 'active' ? 'pass' : i.status === 'terminated' ? 'block' : 'warn'}>{i.status}</Pill>
+                      <Tag tone={i.principal_type === 'ai_agent' ? 'accent' : 'outline'}>{i.principal_type === 'ai_agent' ? 'AI Agent' : 'Human'}</Tag>
+                      <Tag tone={i.status === 'active' ? 'pass' : i.status === 'terminated' ? 'block' : 'warn'}>{i.status}</Tag>
                       <span className="tabular-nums">{i.entitlement_count} grants</span>
                       {i.wildcard_count > 0 && <span className="tabular-nums meta-block">{i.wildcard_count} wildcard</span>}
                     </span>
@@ -166,11 +234,15 @@ export function EntitlementsView() {
             <p className="empty">Select an identity to inspect its grants.</p>
           ) : (
             <>
-              <div className="card-head card-pad">
-                <div>
-                  <h2 className="card-title">{selected.display_name}</h2>
+              <div className="inspector-head">
+                <div className="inspector-id">
+                  <h2 className="card-title" data-testid="inspector-name">
+                    {selected.display_name}
+                  </h2>
                   <p className="card-sub">
-                    <span className="mono">{selected.email}</span> · {selected.title}, {selected.department}
+                    <span className="mono">{selected.email}</span>
+                    <span aria-hidden="true"> · </span>
+                    {selected.title}, {selected.department}
                   </p>
                 </div>
                 <button
@@ -179,14 +251,23 @@ export function EntitlementsView() {
                   onClick={() => goTo('jit', { simulateIdentityId: selected.id })}
                   data-testid="open-jit-from-inspector"
                 >
-                  <KeyRound size={17} aria-hidden="true" />
-                  Open JIT Approval Desk
+                  <KeyRound size={16} aria-hidden="true" />
+                  Test in JIT Desk
                 </button>
               </div>
-              <dl className="kv card-pad">
-                <div>
+              <dl className="facts">
+                <div className="fact-risk">
                   <dt>Risk score</dt>
-                  <dd className={`risk ${riskClass(selected.risk_score)} tabular-nums`}>{selected.risk_score} / 100</dd>
+                  <dd>
+                    <RiskGauge score={selected.risk_score} testId="inspector-risk" />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Principal</dt>
+                  <dd className="tag-row">
+                    <Tag tone={selected.principal_type === 'ai_agent' ? 'accent' : 'outline'}>{selected.principal_type === 'ai_agent' ? 'AI Agent' : 'Human'}</Tag>
+                    <Tag tone={selected.status === 'active' ? 'pass' : selected.status === 'terminated' ? 'block' : 'warn'}>{selected.status}</Tag>
+                  </dd>
                 </div>
                 <div>
                   <dt>Tenant</dt>
@@ -194,7 +275,7 @@ export function EntitlementsView() {
                 </div>
                 <div>
                   <dt>Last activity</dt>
-                  <dd className="tabular-nums">{fmtDate(selected.last_activity_at)}</dd>
+                  <dd className="mono">{fmtDate(selected.last_activity_at)}</dd>
                 </div>
                 <div>
                   <dt>Owner</dt>
@@ -218,17 +299,19 @@ export function EntitlementsView() {
               )}
               <ul className="row-list">
                 {selected.entitlements.map((e) => (
-                  <li key={e.id} className="ent-card" data-testid="entitlement-card">
-                    <div className="row-meta">
-                      <Pill tone="outline">{e.system}</Pill>
-                      <Pill tone={e.grant_type === 'standing' ? 'warn' : 'pass'}>{e.grant_type}</Pill>
-                      <Pill tone={e.privilege === 'admin' ? 'block' : 'neutral'}>{e.privilege}</Pill>
-                      {e.is_wildcard && <Pill tone="block">wildcard</Pill>}
+                  <li key={e.id} className={`ent-card ${e.is_wildcard ? 'is-wildcard' : ''}`} data-testid="entitlement-card">
+                    <div className="ent-top">
+                      <div className="ent-perm mono">{e.permission}</div>
+                      <div className="tag-row">
+                        <Tag tone="outline">{e.system}</Tag>
+                        <Tag tone={e.grant_type === 'standing' ? 'warn' : 'pass'}>{e.grant_type}</Tag>
+                        <Tag tone={e.privilege === 'admin' ? 'block' : 'neutral'}>{e.privilege}</Tag>
+                        {e.is_wildcard && <Tag tone="block">wildcard</Tag>}
+                      </div>
                     </div>
-                    <div className="ent-perm mono">{e.permission}</div>
                     <div className="ent-res mono">{e.resource}</div>
-                    <div className="xsmall ink-secondary tabular-nums">
-                      Granted {fmtDate(e.granted_at)} · {e.expires_at ? `expires ${fmtDate(e.expires_at)}` : 'no expiry'}
+                    <div className="ent-dates mono">
+                      granted {fmtDate(e.granted_at)} · {e.expires_at ? `expires ${fmtDate(e.expires_at)}` : 'no expiry'}
                     </div>
                     {e.drift_reason && (
                       <p className="drift-note">
@@ -236,6 +319,7 @@ export function EntitlementsView() {
                         {e.drift_reason}
                       </p>
                     )}
+                    {e.is_wildcard && <WildcardDiff identity={selected} ent={e} profileId={profileId} chainHead={receipts?.head_hash} />}
                   </li>
                 ))}
               </ul>

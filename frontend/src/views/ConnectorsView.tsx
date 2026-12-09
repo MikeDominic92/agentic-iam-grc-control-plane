@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Play, ShieldAlert, Stethoscope } from 'lucide-react';
+import { ClipboardList, Play, ShieldAlert, Stethoscope, Terminal } from 'lucide-react';
 import { useApp } from '../state';
 import { api, ApiError } from '../api/client';
 import type { ConnectorDebugResponse, ConnectorLog } from '../api/types';
-import { Pill } from '../components/Pill';
+import { Tag } from '../components/Tag';
 import { httpTone, severityTone } from '../lib/format';
+import { evidenceSummary, fixCommand } from '../lib/connectorFix';
+import { CopyButton } from '../components/CopyButton';
 
 export function ConnectorsView() {
-  const { connectors, focus, profileId } = useApp();
+  const { connectors, focus, profileId, receipts } = useApp();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [payloadText, setPayloadText] = useState('');
   const [result, setResult] = useState<ConnectorDebugResponse | null>(null);
@@ -75,7 +77,7 @@ export function ConnectorsView() {
 
       <div className="split">
         <section className="card surface-matte" aria-label="Connector sync logs">
-          <div className="card-head card-pad">
+          <div className="card-head">
             <h2 className="card-title">Sync payloads</h2>
             <span className="card-sub tabular-nums">{logs.length} logs</span>
           </div>
@@ -91,12 +93,12 @@ export function ConnectorsView() {
                 >
                   <span className="row-title">{l.connector_name}</span>
                   <span className="row-side">
-                    <Pill tone={httpTone(l.http_status)} mono>
+                    <Tag tone={httpTone(l.http_status)} mono>
                       HTTP {l.http_status}
-                    </Pill>
+                    </Tag>
                   </span>
                   <span className="row-meta">
-                    <Pill tone={severityTone(l.severity)}>{l.severity}</Pill>
+                    <Tag tone={severityTone(l.severity)}>{l.severity}</Tag>
                     <span>{l.headline}</span>
                   </span>
                 </button>
@@ -107,7 +109,7 @@ export function ConnectorsView() {
 
         <div className="stack">
           <section className="card surface-matte" aria-label="Payload editor">
-            <div className="card-head card-pad">
+            <div className="card-head">
               <div>
                 <h2 className="card-title">Payload</h2>
                 {selected && (
@@ -158,13 +160,33 @@ export function ConnectorsView() {
                     </p>
                   </div>
                   <div className="row-meta">
-                    <Pill tone={severityTone(result.severity)}>{result.severity}</Pill>
-                    <Pill tone={httpTone(result.http_status)} mono>
+                    <Tag tone={severityTone(result.severity)}>{result.severity}</Tag>
+                    <Tag tone={httpTone(result.http_status)} mono>
                       HTTP {result.http_status}
-                    </Pill>
+                    </Tag>
                   </div>
                 </div>
                 <p className="prose">{result.summary}</p>
+                <div className="fix-panel" data-testid="fix-panel">
+                  <div className="fix-head">
+                    <h3 className="field-label">Fix command / API check</h3>
+                    <div className="action-row">
+                      <CopyButton getText={() => fixCommand(result, selected)} testId="copy-fix-command" icon={<Terminal size={15} aria-hidden="true" />}>
+                        Copy Fix Command / API Check
+                      </CopyButton>
+                      <CopyButton
+                        getText={() => evidenceSummary(result, selected, receipts?.head_hash)}
+                        testId="copy-evidence-summary"
+                        icon={<ClipboardList size={15} aria-hidden="true" />}
+                      >
+                        Copy Evidence Summary
+                      </CopyButton>
+                    </div>
+                  </div>
+                  <pre className="code-block" data-testid="fix-command">
+                    {fixCommand(result, selected)}
+                  </pre>
+                </div>
                 <div>
                   <h3 className="field-label">Root cause</h3>
                   <p className="prose small">{result.root_cause}</p>
@@ -193,9 +215,9 @@ export function ConnectorsView() {
                 <div className="row-meta">
                   <span className="field-label">Mapped NIST controls</span>
                   {result.mapped_controls.map((c) => (
-                    <Pill key={c} tone="outline" mono>
+                    <Tag key={c} tone="outline" mono>
                       {c}
-                    </Pill>
+                    </Tag>
                   ))}
                 </div>
                 <div className="banner banner-warn" data-testid="human-gate-note">

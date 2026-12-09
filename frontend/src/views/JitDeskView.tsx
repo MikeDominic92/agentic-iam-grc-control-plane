@@ -3,8 +3,11 @@ import { Bot, CheckCircle2, FlaskConical, Link2, ShieldCheck, User, XCircle } fr
 import { useApp } from '../state';
 import { api, ApiError, type ApiMode } from '../api/client';
 import type { JitEvaluateBody, JitEvaluateResponse, JitRequest, Receipt, SourceSystem } from '../api/types';
-import { Pill } from '../components/Pill';
+import { Tag } from '../components/Tag';
+import { RiskGauge } from '../components/RiskGauge';
+import { PolicyDiff } from '../components/PolicyDiff';
 import { decisionLabel, fmtTime, short, verdictLabel, verdictTone } from '../lib/format';
+import { citationsFor, type DiffInput } from '../lib/policy';
 
 const SYSTEMS: SourceSystem[] = ['Okta', 'Entra ID', 'AWS IAM', 'Drata'];
 
@@ -76,6 +79,14 @@ const PRESETS: Array<{ id: string; label: string; body: PresetBody; live: Partia
   },
 ];
 
+/** Scope quick picks for the custom request form: two wildcards, one sensitive action, one scoped read. */
+const QUICK_SCOPES: Array<{ scope: string; system: SourceSystem; resource: string }> = [
+  { scope: 'aws:*', system: 'AWS IAM', resource: 'arn:aws:iam::210000000001:role/prod-bootstrap' },
+  { scope: 's3:*', system: 'AWS IAM', resource: 'arn:aws:s3:::billing-exports-prod' },
+  { scope: 'iam:PassRole', system: 'AWS IAM', resource: 'arn:aws:iam::210000000001:role/ci-deployer' },
+  { scope: 's3:GetObject', system: 'AWS IAM', resource: 'arn:aws:s3:::billing-exports-prod' },
+];
+
 const presetBody = (p: (typeof PRESETS)[number], mode: ApiMode | null): PresetBody => (mode === 'live' ? { ...p.body, ...p.live } : p.body);
 
 function useNow(active: boolean): number {
@@ -123,10 +134,29 @@ function LedgerRow({ r, fresh }: { r: Receipt; fresh: boolean }) {
   );
 }
 
+function requestDiffInput(r: JitRequest, receipts: Receipt[], profileId: string, chainHead?: string): DiffInput {
+  const receipt = [...receipts].reverse().find((x) => x.subject_id === r.id) ?? null;
+  return {
+    subjectId: r.id,
+    principal: { id: r.identity_id, name: r.requester_name, type: r.principal_type },
+    system: r.system,
+    resource: r.resource,
+    requestedScope: r.scope,
+    requestedMinutes: r.requested_hours * 60,
+    decision: r.policy_decision,
+    blockedRules: r.blocked_rules,
+    startAt: r.created_at,
+    receipt,
+    chainHead,
+    profileId,
+  };
+}
+
 export function JitDeskView() {
   const { apiMode, identities, receipts, focus, profileId, refresh } = useApp();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [form, setForm] = useState<PresetBody>(() => presetBody(PRESETS[0], apiMode));
+  const [ttlMinutes, setTtlMinutes] = useState(() => PRESETS[0].body.requested_hours * 60);
   const [evalResult, setEvalResult] = useState<JitEvaluateResponse | null>(null);
   const [busy, setBusy] = useState<'eval' | 'approve' | 'deny' | 'verify' | null>(null);
   const [error, setError] = useState('');
@@ -138,6 +168,7 @@ export function JitDeskView() {
   // Re-seed the simulator once the API mode resolves (declared before the focus effect so a prefill wins).
   useEffect(() => {
     setForm(presetBody(PRESETS[0], apiMode));
+    setTtlMinutes(PRESETS[0].body.requested_hours * 60);
   }, [apiMode]);
 
   useEffect(() => {
@@ -158,13 +189,24 @@ export function JitDeskView() {
     if (selected) setHours(Math.min(4, Math.max(1, selected.requested_hours)));
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const allReceipts = receipts?.receipts;
+  const gateDiff = useMemo(
+    () => (selected ? requestDiffInput(selected, allReceipts ?? [], profileId, receipts?.head_hash) : null),
+    [selected, allReceipts, profileId, receipts?.head_hash],
+  );
+  const evalRequest = evalResult ? requests.find((r) => r.id === evalResult.request_id) ?? evalResult.request : null;
+  const evalDiff = useMemo(
+    () => (evalRequest ? requestDiffInput(evalRequest, allReceipts ?? [], profileId, receipts?.head_hash) : null),
+    [evalRequest, allReceipts, profileId, receipts?.head_hash],
+  );
+
   if (!identities) return <p className="empty">Loading JIT approval desk.</p>;
 
   const runEvaluate = async () => {
     setBusy('eval');
     setError('');
     try {
-      const res = await api.evaluateJit({ ...form, requested_hours: Number(form.requested_hours), profile_id: profileId });
+      const res = await api.evaluateJit({ ...form, requested_hours: Number(ttlMinutes) / 60, profile_id: profileId });
       setEvalResult(res);
       setSelectedId(res.request_id);
       setFreshSeq(res.receipt.seq);
@@ -223,7 +265,7 @@ export function JitDeskView() {
 
       <div className="split">
         <section className="card surface-matte" aria-label="JIT request queue">
-          <div className="card-head card-pad">
+          <div className="card-head">
             <h2 className="card-title">Request queue</h2>
             <span className="card-sub tabular-nums">{requests.length} requests</span>
           </div>
@@ -242,7 +284,7 @@ export function JitDeskView() {
                     <span className="row-name">{r.requester_name}</span>
                   </span>
                   <span className="row-side">
-                    <Pill tone={verdictTone(r)}>{verdictLabel(r)}</Pill>
+                    <Tag tone={verdictTone(r)}>{verdictLabel(r)}</Tag>
                   </span>
                   <span className="row-meta">
                     <span className="mono">{r.scope}</span>
@@ -269,9 +311,9 @@ export function JitDeskView() {
                     {selected.requester_name} requests <span className="mono">{selected.scope}</span> on {selected.system}
                   </p>
                 </div>
-                <Pill tone={verdictTone(selected)} testId="gate-verdict">
+                <Tag tone={verdictTone(selected)} testId="gate-verdict">
                   {verdictLabel(selected)}
-                </Pill>
+                </Tag>
               </div>
 
               <dl className="kv">
@@ -281,11 +323,13 @@ export function JitDeskView() {
                 </div>
                 <div>
                   <dt>Requested duration</dt>
-                  <dd className="tabular-nums">{selected.requested_hours} hours</dd>
+                  <dd className="mono">{selected.requested_hours * 60} min</dd>
                 </div>
                 <div>
                   <dt>Risk score</dt>
-                  <dd className="tabular-nums">{selected.risk_score} / 100</dd>
+                  <dd>
+                    <RiskGauge score={selected.risk_score} testId="gate-risk" />
+                  </dd>
                 </div>
                 <div>
                   <dt>Target tenant</dt>
@@ -304,6 +348,8 @@ export function JitDeskView() {
                   <p className="small tabular-nums">Rules: {selected.blocked_rules.join(', ')}</p>
                 )}
               </div>
+
+              {gateDiff && <PolicyDiff input={gateDiff} testId="gate-diff" />}
 
               {selected.status === 'approved' && selected.expires_at ? (
                 <div className="inset card-pad stack-sm" data-testid="revocation-panel">
@@ -336,7 +382,7 @@ export function JitDeskView() {
               )}
 
               {!decided && (
-                <div className="filter-bar">
+                <div className="action-row">
                   <button
                     type="button"
                     className="btn btn-primary"
@@ -376,40 +422,63 @@ export function JitDeskView() {
       </div>
 
       <div className="split-even split">
-        <section className="card surface-matte" aria-label="Evaluate new JIT request" data-testid="jit-simulator">
-          <div className="card-head card-pad">
-            <h2 className="card-title">Evaluate New JIT Request</h2>
+        <section className="card surface-matte" aria-label="Test custom policy request" data-testid="jit-simulator">
+          <div className="card-head">
+            <div>
+              <h2 className="card-title">Test Custom Policy Request</h2>
+              <p className="card-sub">Any principal, any scope, any TTL. The deterministic engine refuses with citations or routes to the human gate.</p>
+            </div>
           </div>
-          <div className="card-pad stack-sm" style={{ paddingTop: 0 }}>
-            <div className="filter-bar" role="group" aria-label="Scenario presets">
-              {PRESETS.map((p) => {
-                const preset = presetBody(p, apiMode);
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className="chip"
-                    aria-pressed={form.scope === preset.scope && form.identity_id === preset.identity_id}
-                    onClick={() => {
-                      setForm(preset);
-                      setEvalResult(null);
-                    }}
-                    data-testid={`preset-${p.id}`}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
+          <div className="card-pad stack-sm">
+            <div className="field">
+              <span className="field-label" id="preset-label">
+                Scenario presets
+              </span>
+              <div className="seg seg-wrap" role="group" aria-labelledby="preset-label">
+                {PRESETS.map((p) => {
+                  const preset = presetBody(p, apiMode);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="seg-btn"
+                      aria-pressed={form.scope === preset.scope && form.identity_id === preset.identity_id}
+                      onClick={() => {
+                        setForm(preset);
+                        setTtlMinutes(preset.requested_hours * 60);
+                        setEvalResult(null);
+                      }}
+                      data-testid={`preset-${p.id}`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <div className="grid-2">
               <label className="field">
-                <span className="field-label">Identity</span>
-                <select className="select" value={form.identity_id} onChange={(e) => setForm({ ...form, identity_id: e.target.value })}>
-                  {people.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.display_name} ({p.principal_type === 'ai_agent' ? 'AI agent' : 'human'})
-                    </option>
-                  ))}
+                <span className="field-label">Principal</span>
+                <select className="select" value={form.identity_id} onChange={(e) => setForm({ ...form, identity_id: e.target.value })} data-testid="sim-principal">
+                  <optgroup label="AI agents">
+                    {people
+                      .filter((p) => p.principal_type === 'ai_agent')
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.display_name}
+                        </option>
+                      ))}
+                  </optgroup>
+                  <optgroup label="Humans">
+                    {people
+                      .filter((p) => p.principal_type === 'human')
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.display_name}
+                          {p.status !== 'active' ? ` (${p.status})` : ''}
+                        </option>
+                      ))}
+                  </optgroup>
                 </select>
               </label>
               <label className="field">
@@ -420,34 +489,61 @@ export function JitDeskView() {
                   ))}
                 </select>
               </label>
+            </div>
+            <div className="field">
+              <label className="field-label" htmlFor="sim-scope">
+                Requested scope
+              </label>
+              <input
+                id="sim-scope"
+                className="input mono"
+                value={form.scope}
+                onChange={(e) => setForm({ ...form, scope: e.target.value })}
+                placeholder="aws:*, s3:GetObject, iam:PassRole"
+                spellCheck={false}
+                autoComplete="off"
+                data-testid="sim-scope"
+              />
+              <div className="quick-scopes" role="group" aria-label="Quick scopes">
+                {QUICK_SCOPES.map((q) => (
+                  <button
+                    key={q.scope}
+                    type="button"
+                    className="scope-btn mono"
+                    aria-pressed={form.scope === q.scope}
+                    onClick={() => setForm({ ...form, scope: q.scope, system: q.system, resource: q.resource })}
+                    data-testid={`quick-scope-${q.scope.replace(/[^a-z0-9]/gi, '')}`}
+                  >
+                    {q.scope}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid-2">
               <label className="field">
-                <span className="field-label">Scope</span>
-                <input className="input mono" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} data-testid="sim-scope" />
+                <span className="field-label">Resource</span>
+                <input className="input mono" value={form.resource} onChange={(e) => setForm({ ...form, resource: e.target.value })} spellCheck={false} />
               </label>
               <label className="field">
-                <span className="field-label">Hours</span>
+                <span className="field-label">TTL minutes (max 240)</span>
                 <input
-                  className="input tabular-nums"
+                  className="input mono"
                   type="number"
-                  min={1}
-                  max={24}
-                  value={form.requested_hours}
-                  onChange={(e) => setForm({ ...form, requested_hours: Number(e.target.value) })}
-                  data-testid="sim-hours"
+                  min={15}
+                  step={15}
+                  value={ttlMinutes}
+                  onChange={(e) => setTtlMinutes(Number(e.target.value))}
+                  data-testid="sim-ttl"
                 />
               </label>
             </div>
             <label className="field">
-              <span className="field-label">Resource</span>
-              <input className="input mono" value={form.resource} onChange={(e) => setForm({ ...form, resource: e.target.value })} />
-            </label>
-            <label className="field">
               <span className="field-label">Justification</span>
               <input className="input" value={form.justification} onChange={(e) => setForm({ ...form, justification: e.target.value })} />
             </label>
-            <button type="button" className="btn btn-primary" onClick={runEvaluate} disabled={busy !== null} data-testid="evaluate-btn">
-              <FlaskConical size={17} aria-hidden="true" />
-              {busy === 'eval' ? 'Evaluating' : 'Evaluate Request'}
+            <button type="button" className="btn btn-primary" onClick={runEvaluate} disabled={busy !== null || !form.scope.trim()} data-testid="evaluate-btn">
+              <FlaskConical size={16} aria-hidden="true" />
+              {busy === 'eval' ? 'Evaluating' : 'Run Policy Engine'}
             </button>
             {evalResult && (
               <div
@@ -455,23 +551,38 @@ export function JitDeskView() {
                 data-testid="eval-result"
                 role="status"
               >
-                <strong>{decisionLabel(evalResult.policy_decision)}</strong>
-                <p className="small tabular-nums">
-                  Risk {evalResult.risk_score} · max {evalResult.max_allowed_hours}h · recommended scope{' '}
-                  <span className="mono">{evalResult.recommended_scope}</span>
+                <strong>
+                  {decisionLabel(evalResult.policy_decision)}
+                  {evalResult.allowed_for_human_gate ? ' · routed to bounded human approval' : ' · refused'}
+                </strong>
+                <p className="small mono">
+                  risk {evalResult.risk_score} · max {evalResult.max_allowed_hours * 60} min · least privilege {evalResult.recommended_scope}
                 </p>
                 <ul className="reason-list">
                   {evalResult.reasons.map((r) => (
                     <li key={r}>{r}</li>
                   ))}
                 </ul>
+                <p className="cite-line" data-testid="eval-citations">
+                  {citationsFor(evalResult.policy_decision, evalResult.blocked_rules).map((c) => (
+                    <span key={c.rule} className="cite">
+                      <span className="cite-rule mono">{c.rule}</span>
+                      {c.refs.map((r) => (
+                        <span key={r} className="cite-ref mono">
+                          {r}
+                        </span>
+                      ))}
+                    </span>
+                  ))}
+                </p>
               </div>
             )}
+            {evalDiff && <PolicyDiff input={evalDiff} testId="eval-diff" />}
           </div>
         </section>
 
         <section className="card surface-matte" aria-label="SHA-256 receipt chain" data-testid="receipt-ledger">
-          <div className="card-head card-pad">
+          <div className="card-head">
             <div>
               <h2 className="card-title">
                 <Link2 size={16} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 6 }} />
@@ -481,9 +592,9 @@ export function JitDeskView() {
                 {receipts?.count ?? 0} receipts · head <span className="mono">{short(receipts?.head_hash ?? '', 12)}</span>
               </p>
             </div>
-            <Pill tone={receipts?.valid ? 'pass' : 'block'} testId="chain-status">
+            <Tag tone={receipts?.valid ? 'pass' : 'block'} testId="chain-status">
               {receipts ? (receipts.valid ? 'VALID' : 'INVALID') : 'CHECKING'}
-            </Pill>
+            </Tag>
           </div>
           <div className="card-pad" style={{ paddingTop: 0 }}>
             <button type="button" className="btn" onClick={verify} disabled={busy !== null} data-testid="verify-chain">

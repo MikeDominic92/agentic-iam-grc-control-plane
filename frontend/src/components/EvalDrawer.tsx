@@ -4,7 +4,7 @@ import { ShieldCheck, X } from 'lucide-react';
 import { useApp } from '../state';
 import { api } from '../api/client';
 import { pct, short } from '../lib/format';
-import { Pill } from './Pill';
+import { Tag } from './Tag';
 
 export function EvalDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { evals, receipts, refresh } = useApp();
@@ -101,9 +101,9 @@ export function EvalDrawer({ open, onOpenChange }: { open: boolean; onOpenChange
             <section className="card surface-matte card-pad stack-sm" data-testid="eval-chain">
               <div className="card-head">
                 <h3 className="card-title">SHA-256 receipt chain</h3>
-                <Pill tone={receipts?.valid ? 'pass' : 'block'} testId="eval-chain-status">
+                <Tag tone={receipts?.valid ? 'pass' : 'block'} testId="eval-chain-status">
                   {receipts ? (receipts.valid ? 'VALID' : 'INVALID') : 'CHECKING'}
-                </Pill>
+                </Tag>
               </div>
               <dl className="kv">
                 <div>
