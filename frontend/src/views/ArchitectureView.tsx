@@ -80,7 +80,7 @@ function buildStandaloneSvg(svg: SVGSVGElement): string {
 }
 
 export function ArchitectureView() {
-  const { health, identities, connectors, crosswalk, evals, receipts, profile } = useApp();
+  const { health, identities, connectors, crosswalk, evals, receipts, profile, exportCard } = useApp();
   const [selected, setSelected] = useState(3);
   const [downloaded, setDownloaded] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -95,6 +95,7 @@ export function ArchitectureView() {
   const frameworks = crosswalk?.frameworks.length ?? counts?.frameworks ?? 6;
   const receiptCount = receipts?.count ?? health?.receipt_chain.count ?? 0;
   const chainValid = receipts?.valid ?? health?.receipt_chain.valid ?? false;
+  const sodRules = identities?.sod_rules.length ?? counts?.sod_rules ?? 8;
   const pending = identities?.jit_requests.filter((r) => r.policy_decision === 'READY_FOR_HUMAN_GATE' && r.status === 'pending').length ?? 0;
   const blockedReqs = identities?.jit_requests.filter((r) => r.policy_decision !== 'READY_FOR_HUMAN_GATE').length ?? 0;
 
@@ -105,7 +106,7 @@ export function ArchitectureView() {
         num: '01',
         title: 'Identity & GRC Connectors',
         metric: 'Okta · Entra · AWS · Drata',
-        guard: 'Read only ingest',
+        guard: 'Read-only ingest',
         purpose: 'Pull users, groups, roles, and evidence objects from four synthetic tenants into one normalized store.',
         invariants: 'Connectors only read. Every record keeps its source system, tenant, and collection timestamp.',
         endpoint: 'GET /api/connectors',
@@ -141,9 +142,9 @@ export function ArchitectureView() {
         num: '04',
         title: 'JIT & SoD Governor',
         metric: '≤ 4h · 0 wildcards',
-        guard: `${identities?.sod_rules.length ?? counts?.sod_rules ?? 8} SoD rules enforced`,
+        guard: `${sodRules} SoD ${sodRules === 1 ? 'rule' : 'rules'} enforced`,
         purpose: 'Evaluate each access request against wildcard, SoD, duration, termination, and tenant rules.',
-        invariants: 'Wildcards, SoD conflicts, terms over 4 hours, leavers, and cross tenant targets are blocked before review.',
+        invariants: 'Wildcards, SoD conflicts, terms over 4 hours, leavers, and cross-tenant targets are blocked before review.',
         endpoint: 'POST /api/jit/evaluate',
         telemetry: `${blockedReqs} of ${identities?.jit_requests.length ?? 10} requests policy blocked`,
         guarantee: m ? `${pct(m.wildcard_escalation_leak_rate, 2)} wildcard leak across golden evals.` : 'Wildcard leak held at 0.00%.',
@@ -155,7 +156,7 @@ export function ArchitectureView() {
         metric: 'Mandatory review',
         guard: `${pending} awaiting decision`,
         purpose: 'A named human approves or denies only requests that cleared every deterministic check.',
-        invariants: 'Policy blocked requests return HTTP 409 on approve. Approvals cap at 240 minutes.',
+        invariants: 'Policy-blocked requests return HTTP 409 on approve. Approvals cap at 240 minutes.',
         endpoint: 'POST /api/jit/decide',
         telemetry: `${pending} requests ready for a human decision`,
         guarantee: 'No agent can approve its own access or bypass a policy block.',
@@ -190,14 +191,14 @@ export function ArchitectureView() {
         title: 'Signed Evidence Pack',
         metric: 'JSON + MD + Freshness',
         guard: crosswalk?.summary.questionnaire_claim_status === 'BLOCKED' ? 'Claims gated by freshness' : 'Claims clear',
-        purpose: 'Export an auditor ready bundle with control results, mappings, and the receipt chain head.',
+        purpose: 'Export an auditor-ready bundle with control results, mappings, and the receipt chain head.',
         invariants: 'The bundle hash is SHA-256 over canonical JSON, and the export itself writes a receipt.',
         endpoint: 'POST /api/evidence/export',
         telemetry: `${controls} controls per bundle, claim status ${crosswalk?.summary.questionnaire_claim_status ?? 'pending'}`,
         guarantee: 'Auditors can recompute the bundle hash offline and match it to the ledger.',
       },
     ],
-    [logs, humans, agents, s, counts, identities, blockedReqs, m, pending, receiptCount, chainValid, controls, frameworks, crosswalk],
+    [logs, humans, agents, s, counts, identities, sodRules, blockedReqs, m, pending, receiptCount, chainValid, controls, frameworks, crosswalk],
   );
 
   const stage = stages[selected];
@@ -236,7 +237,7 @@ export function ArchitectureView() {
   };
 
   /* Edges: three horizontal links per lane plus one orthogonal return from 04 to 05. */
-  const edges: Array<{ from: number; to: number; d: string }> = [];
+  const edges: Array<{ from: number; to: number; d: string; crossesLanes?: boolean }> = [];
   for (let i = 0; i < 7; i++) {
     if (i === 3) {
       const a = nodePos(3);
@@ -245,7 +246,7 @@ export function ArchitectureView() {
       const y1 = a.y + NODE_H;
       const midY = (LANES[0].y + LANES[0].h + LANES[1].y) / 2;
       const x2 = b.x + NODE_W / 2;
-      edges.push({ from: 3, to: 4, d: `M ${x1} ${y1} V ${midY} H ${x2} V ${b.y - 3}` });
+      edges.push({ from: 3, to: 4, d: `M ${x1} ${y1} V ${midY} H ${x2} V ${b.y - 3}`, crossesLanes: true });
     } else {
       const a = nodePos(i);
       const b = nodePos(i + 1);
@@ -255,7 +256,7 @@ export function ArchitectureView() {
   }
 
   return (
-    <div className="stack" data-testid="view-architecture" style={{ gap: 12 }}>
+    <div className="stack arch-stack" data-testid="view-architecture">
       <header className="arch-head" style={{ marginBottom: 0 }}>
         <div>
           <h1 className="arch-title">AegisJIT Control Plane Architecture and Verified Proof</h1>
@@ -272,10 +273,12 @@ export function ArchitectureView() {
             </Pill>
           </div>
         </div>
-        <button type="button" className="btn btn-primary" onClick={downloadSvg} data-testid="download-svg">
-          <Download size={17} aria-hidden="true" />
-          {downloaded ? 'SVG Downloaded' : 'Download SVG'}
-        </button>
+        {!exportCard && (
+          <button type="button" className="btn btn-primary" onClick={downloadSvg} data-testid="download-svg">
+            <Download size={17} aria-hidden="true" />
+            {downloaded ? 'SVG Downloaded' : 'Download SVG'}
+          </button>
+        )}
       </header>
 
       <div className="arch-canvas surface-matte">
@@ -307,12 +310,15 @@ export function ArchitectureView() {
           {edges.map((e) => {
             const hot = e.from === selected || e.to === selected;
             return (
-              <path
-                key={`${e.from}-${e.to}`}
-                className={`a-edge ${hot ? 'is-hot' : ''}`}
-                d={e.d}
-                markerEnd={hot ? 'url(#arch-arrow-hot)' : 'url(#arch-arrow)'}
-              />
+              <g key={`${e.from}-${e.to}`}>
+                {/* Card-colored underlay so the return path reads as layered over both lane borders. */}
+                {e.crossesLanes && <path className="a-edge-halo" d={e.d} />}
+                <path
+                  className={`a-edge ${hot ? 'is-hot' : ''}`}
+                  d={e.d}
+                  markerEnd={hot ? 'url(#arch-arrow-hot)' : 'url(#arch-arrow)'}
+                />
+              </g>
             );
           })}
           {stages.map((st, i) => {
@@ -406,9 +412,9 @@ export function ArchitectureView() {
             <ProofMetric value="122" label="Live B2B tickets" />
             <ProofMetric value="5x" label="Monthly throughput" />
             <ProofMetric value="47%" label="Zero-edit rate" />
-            <ProofMetric value="3" label="Only 3 reopened" />
+            <ProofMetric value="3" label="Reopened across 122" />
             <ProofMetric value="231" label="Immutable receipts" />
-            <ProofMetric value="1,170" label="Run eval lab, BSS 0.708" />
+            <ProofMetric value="1,170" label="Eval lab runs · BSS 0.708" />
           </div>
         </section>
       </div>

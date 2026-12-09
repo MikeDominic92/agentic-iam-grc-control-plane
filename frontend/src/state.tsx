@@ -36,6 +36,8 @@ export interface AppState {
   health: HealthResponse | null;
   focus: Focus;
   goTo: (tab: TabId, focus?: Omit<Focus, 'nonce'>) => void;
+  /** True when rendered via ?export=card for the static executive architecture card. */
+  exportCard: boolean;
   refresh: (parts?: Array<'identities' | 'crosswalk' | 'receipts' | 'health'>) => Promise<void>;
 }
 

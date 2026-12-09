@@ -146,6 +146,23 @@ async function layoutReport(page: Page) {
       .map((el) => ({ id: (el as HTMLElement).dataset.testid || el.textContent?.trim() || el.tagName, r: el.getBoundingClientRect() }))
       .filter(({ r }) => r.width > 0 && (r.right > vw + 1 || r.left < -1))
       .map(({ id, r }) => `${id} right=${r.right.toFixed(1)}`);
+    // Every workspace tab must sit fully inside the viewport and its own tab list, with no clipped glyphs.
+    const tabsClipped = Array.from(document.querySelectorAll('[role="tab"]'))
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        const list = el.closest('[role="tablist"]')?.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return { el: el as HTMLElement, r, list, visible: r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' };
+      })
+      .filter(({ visible }) => visible)
+      .filter(
+        ({ el, r, list }) =>
+          r.right > vw + 1 ||
+          r.left < -1 ||
+          (list && (r.right > list.right + 1 || r.left < list.left - 1)) ||
+          el.scrollWidth > el.clientWidth + 1,
+      )
+      .map(({ el, r }) => `${el.textContent?.trim()} left=${r.left.toFixed(1)} right=${r.right.toFixed(1)} vw=${vw}`);
     const small = Array.from(document.querySelectorAll('button, select, a[href], [role="tab"], [role="button"]'))
       .filter((el) => {
         const r = el.getBoundingClientRect();
@@ -155,7 +172,7 @@ async function layoutReport(page: Page) {
       .map((el) => ({ el, r: el.getBoundingClientRect() }))
       .filter(({ r }) => r.width < 44 - 0.5 || r.height < 44 - 0.5)
       .map(({ el, r }) => `${(el as HTMLElement).dataset.testid || el.textContent?.trim().slice(0, 30) || el.tagName} ${r.width.toFixed(0)}x${r.height.toFixed(0)}`);
-    return { overflow, clipped, small };
+    return { overflow, clipped, tabsClipped, small };
   });
 }
 
@@ -176,6 +193,7 @@ for (const vp of VIEWPORTS) {
         const rep = await layoutReport(page);
         expect(rep.overflow, `horizontal overflow on ${tab}`).toBeLessThanOrEqual(1);
         expect(rep.clipped, `clipped chrome controls on ${tab}`).toEqual([]);
+        expect(rep.tabsClipped, `clipped workspace tabs on ${tab}`).toEqual([]);
         if (vp.width <= 768) expect(rep.small, `undersized hit targets on ${tab}`).toEqual([]);
 
         const contrast = await contrastReport(page, CONTRAST_SELECTORS);
@@ -360,14 +378,22 @@ test('opens the 90s guided tour and the eval status drawer', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
-test('architecture proof graph: inspect nodes, download SVG, capture cards', async ({ page }) => {
+/*
+ * Tagged @card: playwright.config.ts runs this in a dependent project after every other test, so
+ * the demo reset below cannot race in-flight workflows against the shared live database.
+ */
+test('architecture proof graph: inspect nodes, download SVG, capture cards @card', async ({ page, request }) => {
   const errors = trackErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
+
+  /* Normal interactive mode: clickable pipeline nodes and the standalone SVG download. */
   await openApp(page, { tab: 'architecture', theme: 'light' });
   const svg = page.getByTestId('architecture-svg');
   await expect(svg).toBeVisible();
   await expect(svg).toHaveAttribute('viewBox', '0 0 1200 330');
   await expect(svg.locator('[role="button"]')).toHaveCount(8);
+  await expect(page.getByTestId('top-chrome')).toBeVisible();
+  await expect(page.getByTestId('tab-architecture')).toBeVisible();
 
   await page.getByTestId('arch-node-gate').click();
   await expect(page.getByTestId('stage-title')).toHaveText('Human Approver Gate');
@@ -380,6 +406,7 @@ test('architecture proof graph: inspect nodes, download SVG, capture cards', asy
   await expect(page.getByTestId('arch-chain')).toHaveText(/SHA-256 Chain Verified/);
   await expect(page.getByTestId('proof-evals')).toContainText('60/60');
   await expect(page.getByTestId('proof-anchor')).toContainText('1,170');
+  await expect(page.getByTestId('proof-anchor')).toContainText('Reopened across 122');
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-svg').click()]);
   expect(download.suggestedFilename()).toBe('aegisjit-architecture.svg');
@@ -387,21 +414,62 @@ test('architecture proof graph: inspect nodes, download SVG, capture cards', asy
   const text = readFileSync(file!, 'utf8');
   expect(text).toContain('<svg');
   expect(text).toContain('JIT &amp; SoD Governor');
+  expect(text).toContain('Read-only ingest');
   expect(text).not.toContain('var(');
   expect(text).not.toMatch(/oklch/i);
 
-  // Showcase state: governor selected, clean viewport framing.
-  await page.getByTestId('arch-node-governor').click();
-  await expect(page.getByTestId('download-svg')).toHaveText('Download SVG', { timeout: 5000 });
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(250);
-  await page.screenshot({ path: resolve(DOCS, 'architecture-card.png') });
+  /* Pristine seeded counts. Against the live API, reset the shared database; the in-browser
+     engine starts from the seed on every page load. */
+  const health = await request.get('/api/health').catch(() => null);
+  const live = !!health && health.ok() && (health.headers()['content-type'] ?? '').includes('application/json');
+  let seededReceipts: number | null = null;
+  if (live) {
+    const res = await request.post('/api/demo/reset');
+    expect(res.ok()).toBe(true);
+    const body = await res.json();
+    expect(body.seed).toBe(20261207);
+    expect(body.receipt_chain.valid).toBe(true);
+    seededReceipts = body.receipt_chain.count;
+  }
 
-  await page.getByTestId('theme-toggle').click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.waitForTimeout(250);
-  await page.screenshot({ path: resolve(SHOTS, 'architecture-card-dark.png') });
+  /* Executive export mode: no demo controls, one quiet masthead, even margins at 1440x900. */
+  for (const theme of THEMES) {
+    await page.goto(`/?tab=architecture&theme=${theme}&export=card`);
+    await expect(page.locator('main[data-ready="true"]')).toBeAttached();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.getByTestId('export-masthead')).toContainText('AegisJIT: Agentic IAM and Multi-Framework AI GRC Control Plane');
+    await expect(page.getByTestId('export-masthead')).toContainText('Zero-Wildcard JIT · SHA-256 Ledger · 60/60 Golden Evals');
+    await expect(page.getByTestId('top-chrome')).toHaveCount(0);
+    await expect(page.getByTestId('download-svg')).toHaveCount(0);
+    await expect(page.getByTestId('theme-toggle')).toHaveCount(0);
+    await expect(page.getByTestId('profile-switcher')).toHaveCount(0);
+    await expect(page.locator('[role="tab"]')).toHaveCount(0);
+    await expect(page.getByTestId('stage-title')).toHaveText('JIT & SoD Governor');
+    await expect(page.getByTestId('arch-chain')).toHaveText(/SHA-256 Chain Verified/);
+    if (live) {
+      await expect(page.getByTestId('stage-panel')).toContainText('4 of 10 requests policy blocked');
+      await expect(page.getByTestId('arch-node-ledger')).toContainText(`${seededReceipts} receipts`);
+    }
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(250);
+    const frame = await page.evaluate(() => {
+      const brand = document.querySelector('.masthead-brand')!.getBoundingClientRect();
+      const cards = Array.from(document.querySelectorAll('.proof-card')).map((e) => e.getBoundingClientRect());
+      return {
+        top: brand.top,
+        left: brand.left,
+        right: window.innerWidth - Math.max(...cards.map((r) => r.right)),
+        bottom: window.innerHeight - Math.max(...cards.map((r) => r.bottom)),
+        scroll: document.documentElement.scrollHeight - window.innerHeight,
+      };
+    });
+    expect(frame.scroll, 'export card fits one 1440x900 frame').toBeLessThanOrEqual(0);
+    for (const [edge, px] of Object.entries(frame).filter(([k]) => k !== 'scroll')) {
+      expect(px, `export card ${edge} margin`).toBeGreaterThanOrEqual(28);
+      expect(px, `export card ${edge} margin`).toBeLessThanOrEqual(36);
+    }
+    await page.screenshot({ path: theme === 'light' ? resolve(DOCS, 'architecture-card.png') : resolve(SHOTS, 'architecture-card-dark.png') });
+  }
   expect(errors).toEqual([]);
 });

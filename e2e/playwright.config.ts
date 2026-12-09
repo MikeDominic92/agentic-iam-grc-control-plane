@@ -19,7 +19,11 @@ export default defineConfig({
     trace: 'off',
     ...devices['Desktop Chrome'],
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' }, grepInvert: /@card/ },
+    /* The card capture resets the shared demo database, so it runs only after every other test. */
+    { name: 'card', use: { browserName: 'chromium' }, grep: /@card/, dependencies: ['chromium'] },
+  ],
   webServer: process.env.AEGIS_BASE_URL
     ? undefined
     : {

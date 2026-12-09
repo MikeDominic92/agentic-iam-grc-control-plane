@@ -33,8 +33,9 @@ const TAB_META: Record<TabId, { label: string; num: string }> = {
 const DEFAULT_PROFILE = 'conductorone-agentic-iga';
 
 export function App() {
+  const [exportCard] = useState(() => readParam('export') === 'card');
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [tab, setTab] = useState<TabId>(initialTab);
+  const [tab, setTab] = useState<TabId>(() => (exportCard ? 'architecture' : initialTab()));
   const [apiMode, setApiMode] = useState<ApiMode | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [profileId, setProfileId] = useState<string>(() => readParam('profile') ?? DEFAULT_PROFILE);
@@ -183,103 +184,129 @@ export function App() {
     focus,
     goTo,
     refresh,
+    exportCard,
   };
 
   const ready = loadedProfile === profileId;
 
   return (
     <AppContext.Provider value={ctx}>
-      <div className="app-shell" data-loaded-profile={loadedProfile ?? ''} data-api-mode={apiMode ?? ''}>
-        <header className="chrome surface-chrome" data-testid="top-chrome">
-          <div className="container-x chrome-inner">
-            <div className="brand chrome-brand">
-              <ShieldEmblem />
-              <div className="brand-text">
-                <span className="brand-title">AegisJIT</span>
-                <span className="brand-sub tabular-nums">
-                  {apiMode === 'live' ? 'Live API' : apiMode === 'mock' ? 'In-browser engine' : 'Connecting'} · seed 20261207
-                </span>
-              </div>
+      <div
+        className="app-shell"
+        data-loaded-profile={loadedProfile ?? ''}
+        data-api-mode={apiMode ?? ''}
+        data-export={exportCard ? 'card' : undefined}
+      >
+        {exportCard ? (
+          <header className="masthead container-x" data-testid="export-masthead">
+            <div className="masthead-brand">
+              <ShieldEmblem size={36} className="masthead-mark" />
+              <p className="masthead-title">
+                <span className="masthead-name">AegisJIT:</span> Agentic IAM and Multi-Framework AI GRC Control Plane
+              </p>
             </div>
-
-            <div className="chrome-controls">
-              <label className="chrome-profile select-wrap">
-                <span className="sr-only">Scenario profile</span>
-                <select
-                  className="select"
-                  aria-label="Scenario profile"
-                  data-testid="profile-switcher"
-                  value={profileId}
-                  onChange={(e) => onProfileChange(e.target.value)}
-                >
-                  {(profiles.length ? profiles : [{ id: profileId, label: 'Loading profiles' } as Profile]).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="select-chevron" size={18} aria-hidden="true" />
-              </label>
-              <div className="chrome-actions">
-                <button type="button" className="btn btn-quiet" onClick={() => setTourOpen(true)} data-testid="open-tour">
-                  <Compass size={17} aria-hidden="true" />
-                  <span className="label-long">90s Guided Tour</span>
-                  <span className="label-short">90s Tour</span>
-                </button>
-                <button type="button" className="btn btn-quiet" onClick={() => setEvalsOpen(true)} data-testid="open-evals">
-                  <ClipboardCheck size={17} aria-hidden="true" />
-                  <span className="label-long">Eval Status</span>
-                  <span className="label-short">Evals</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-quiet"
-                  onClick={onReset}
-                  disabled={resetState === 'busy'}
-                  data-testid="reset-demo"
-                >
-                  {resetState === 'done' ? <Check size={17} aria-hidden="true" /> : <RotateCcw size={17} aria-hidden="true" />}
-                  <span className="label-long">{resetState === 'done' ? 'Reset Complete' : 'Reset Demo Data'}</span>
-                  <span className="label-short">{resetState === 'done' ? 'Done' : 'Reset'}</span>
-                </button>
+            <p className="masthead-proof tabular-nums">
+              Zero-Wildcard JIT<span className="masthead-sep" aria-hidden="true"> · </span>SHA-256 Ledger
+              <span className="masthead-sep" aria-hidden="true"> · </span>
+              {evals ? `${evals.passed_cases}/${evals.total_cases}` : '60/60'} Golden Evals
+            </p>
+          </header>
+        ) : (
+          <header className="chrome surface-chrome" data-testid="top-chrome">
+            <div className="container-x chrome-inner">
+              <div className="brand chrome-brand">
+                <ShieldEmblem />
+                <div className="brand-text">
+                  <span className="brand-title">AegisJIT</span>
+                  <span className="brand-sub tabular-nums">
+                    {apiMode === 'live' ? 'Live API' : apiMode === 'mock' ? 'In-browser engine' : 'Connecting'} · seed 20261207
+                  </span>
+                </div>
               </div>
-            </div>
 
-            <button
-              type="button"
-              className="btn btn-icon btn-quiet chrome-theme"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to day mode' : 'Switch to night mode'}
-              aria-pressed={theme === 'dark'}
-              data-testid="theme-toggle"
-              title={theme === 'dark' ? 'Day mode' : 'Night mode'}
-            >
-              {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
-            </button>
-          </div>
-        </header>
+              <div className="chrome-controls">
+                <label className="chrome-profile select-wrap">
+                  <span className="sr-only">Scenario profile</span>
+                  <select
+                    className="select"
+                    aria-label="Scenario profile"
+                    data-testid="profile-switcher"
+                    value={profileId}
+                    onChange={(e) => onProfileChange(e.target.value)}
+                  >
+                    {(profiles.length ? profiles : [{ id: profileId, label: 'Loading profiles' } as Profile]).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="select-chevron" size={18} aria-hidden="true" />
+                </label>
+                <div className="chrome-actions">
+                  <button type="button" className="btn btn-quiet" onClick={() => setTourOpen(true)} data-testid="open-tour">
+                    <Compass size={17} aria-hidden="true" />
+                    <span className="label-long">90s Guided Tour</span>
+                    <span className="label-short">90s Tour</span>
+                  </button>
+                  <button type="button" className="btn btn-quiet" onClick={() => setEvalsOpen(true)} data-testid="open-evals">
+                    <ClipboardCheck size={17} aria-hidden="true" />
+                    <span className="label-long">Eval Status</span>
+                    <span className="label-short">Evals</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-quiet"
+                    onClick={onReset}
+                    disabled={resetState === 'busy'}
+                    data-testid="reset-demo"
+                  >
+                    {resetState === 'done' ? <Check size={17} aria-hidden="true" /> : <RotateCcw size={17} aria-hidden="true" />}
+                    <span className="label-long">{resetState === 'done' ? 'Reset Complete' : 'Reset Demo Data'}</span>
+                    <span className="label-short">{resetState === 'done' ? 'Done' : 'Reset'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-icon btn-quiet chrome-theme"
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? 'Switch to day mode' : 'Switch to night mode'}
+                aria-pressed={theme === 'dark'}
+                data-testid="theme-toggle"
+                title={theme === 'dark' ? 'Day mode' : 'Night mode'}
+              >
+                {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+              </button>
+            </div>
+          </header>
+        )}
 
         <Tabs.Root value={tab} onValueChange={(v) => changeTab(v as TabId)} className="flex-1 flex flex-col">
-          <nav className="tabs-bar" aria-label="Workspace views">
-            <div className="container-x">
-              <Tabs.List className="tabs-list" aria-label="Workspace views">
-                {TABS.map((t) => (
-                  <Tabs.Tab key={t} value={t} className="tab" data-testid={`tab-${t}`}>
-                    <span className="tab-num tabular-nums" aria-hidden="true">
-                      {TAB_META[t].num}
-                    </span>
-                    {TAB_META[t].label}
-                  </Tabs.Tab>
-                ))}
-              </Tabs.List>
-            </div>
-          </nav>
+          {!exportCard && (
+            <nav className="tabs-bar" aria-label="Workspace views">
+              <div className="container-x">
+                <Tabs.List className="tabs-list" aria-label="Workspace views">
+                  {TABS.map((t) => (
+                    <Tabs.Tab key={t} value={t} className="tab" data-testid={`tab-${t}`}>
+                      <span className="tab-num tabular-nums" aria-hidden="true">
+                        {TAB_META[t].num}
+                      </span>
+                      {TAB_META[t].label}
+                    </Tabs.Tab>
+                  ))}
+                </Tabs.List>
+              </div>
+            </nav>
+          )}
 
           <main className="main" data-ready={ready ? 'true' : 'false'}>
             <div className="container-x">
-              <p className="sr-status chrome-status" role="status" aria-live="polite" data-testid="status-line">
-                {statusMsg}
-              </p>
+              {!exportCard && (
+                <p className="sr-status chrome-status" role="status" aria-live="polite" data-testid="status-line">
+                  {statusMsg}
+                </p>
+              )}
               {TABS.map((t) => (
                 <Tabs.Panel key={t} value={t} className="outline-none" tabIndex={-1}>
                   {t === 'entitlements' && <EntitlementsView />}

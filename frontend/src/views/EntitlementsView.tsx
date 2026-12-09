@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Bot, Search, User, KeyRound } from 'lucide-react';
 import { useApp } from '../state';
 import type { Identity } from '../api/types';
@@ -152,7 +152,7 @@ export function EntitlementsView() {
                       <Pill tone={i.principal_type === 'ai_agent' ? 'accent' : 'outline'}>{i.principal_type === 'ai_agent' ? 'AI Agent' : 'Human'}</Pill>
                       <Pill tone={i.status === 'active' ? 'pass' : i.status === 'terminated' ? 'block' : 'warn'}>{i.status}</Pill>
                       <span className="tabular-nums">{i.entitlement_count} grants</span>
-                      {i.wildcard_count > 0 && <span className="tabular-nums">{i.wildcard_count} wildcard</span>}
+                      {i.wildcard_count > 0 && <span className="tabular-nums meta-block">{i.wildcard_count} wildcard</span>}
                     </span>
                   </button>
                 </li>
@@ -202,13 +202,19 @@ export function EntitlementsView() {
                 </div>
               </dl>
               {selected.flags.length > 0 && (
-                <div className="filter-bar card-pad" style={{ paddingTop: 0, paddingBottom: 12 }}>
-                  {selected.flags.map((f) => (
-                    <Pill key={f} tone="warn">
-                      {f.replace(/_/g, ' ')}
-                    </Pill>
+                <p className="flag-line" data-testid="identity-flags">
+                  <span className="sr-only">Identity flags: </span>
+                  {selected.flags.map((f, idx) => (
+                    <Fragment key={f}>
+                      {idx > 0 && (
+                        <span className="flag-sep" aria-hidden="true">
+                          ·
+                        </span>
+                      )}
+                      <span className={f === 'wildcard' ? 'flag-hot' : undefined}>{f.replace(/_/g, ' ')}</span>
+                    </Fragment>
                   ))}
-                </div>
+                </p>
               )}
               <ul className="row-list">
                 {selected.entitlements.map((e) => (
