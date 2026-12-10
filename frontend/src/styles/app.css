@@ -1,6 +1,6 @@
 /*
- * AegisJIT control plane. Matte elevated cards on an Arctic Slate canvas; glass is reserved for floating
- * chrome (command bar, drawer header, utilities popover). See DESIGN.md.
+ * AegisJIT control plane. Matte elevated cards and matte command bar on an Arctic Slate canvas;
+ * glass is reserved for floating overlays (drawer header, LiquidGlass utilities popover). See DESIGN.md.
  */
 
 *,
@@ -679,8 +679,10 @@ section,
   position: sticky;
   top: 0;
   z-index: 30;
-  height: var(--bar-h);
+  min-height: var(--bar-h);
+  background: var(--surface);
   border-bottom: 1px solid var(--rule);
+  box-shadow: var(--rim);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2948,23 +2950,108 @@ th.num .sort-btn {
   color: var(--muted);
 }
 
+.lg-trigger {
+  position: relative;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lg-trigger-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-ctl);
+  transition-property: scale, opacity;
+  transition-duration: 120ms;
+  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lg-trigger:active .lg-trigger-face {
+    scale: 0.95;
+  }
+}
+
+.lg-trigger[data-glass-morphing='true'] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.lg-trigger[data-glass-morphing='true'] .lg-trigger-face {
+  opacity: 0;
+  transition-duration: 110ms;
+}
+
+.lg-positioner {
+  z-index: 900;
+}
+
 .popover {
   z-index: 45;
-  width: 290px;
-  max-width: calc(100vw - 16px);
-  border: 1px solid var(--rule);
-  padding: 8px;
-  display: grid;
-  gap: 2px;
-  border-radius: 12px;
-  box-shadow: var(--shadow-pop);
-  transition: opacity var(--dur) var(--ease);
+  width: min(300px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--rule-strong);
+  padding: 10px;
+  border-radius: 18px;
   outline: none;
 }
 
-.popover[data-starting-style],
-.popover[data-ending-style] {
+.popover.lg-popover {
+  --lg-bg: rgba(252, 251, 248, 0.84);
+  --lg-rim-top: rgba(255, 255, 255, 0.94);
+  --lg-rim-bottom: rgba(15, 23, 42, 0.06);
+  background: var(--lg-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  backdrop-filter: blur(20px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    var(--shadow-pop);
+  transform-origin: top right;
+  transition-property: translate, scale, opacity;
+  transition-duration: 250ms;
+  transition-timing-function: cubic-bezier(0.22, 1.12, 0.36, 1);
+}
+
+[data-theme='dark'] .popover.lg-popover {
+  --lg-bg: rgba(17, 24, 39, 0.84);
+  --lg-rim-top: rgba(255, 255, 255, 0.22);
+  --lg-rim-bottom: rgba(0, 0, 0, 0.45);
+}
+
+.popover.lg-popover[data-starting-style] {
+  opacity: 0.92;
+  translate: var(--lg-dx, 0px) var(--lg-dy, -22px);
+  scale: var(--lg-sx, 0.16) var(--lg-sy, 0.14);
+}
+
+.popover.lg-popover[data-ending-style] {
   opacity: 0;
+  translate: var(--lg-dx, 0px) var(--lg-dy, -22px);
+  scale: var(--lg-sx, 0.16) var(--lg-sy, 0.14);
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.lg-popover-content {
+  display: grid;
+  gap: 2px;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .popover.lg-popover {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--surface);
+    border-color: var(--rule-strong);
+    box-shadow: var(--shadow-pop);
+  }
 }
 
 .menu-item {
@@ -2976,10 +3063,17 @@ th.num .sort-btn {
   padding: 0 10px;
   border: 0;
   background: transparent;
+  color: var(--ink);
   text-align: left;
+  text-decoration: none;
   font-size: 13.5px;
-  border-radius: 7px;
+  border-radius: 10px;
   transition: background-color var(--dur) var(--ease);
+}
+
+.menu-hub-link {
+  color: var(--accent);
+  font-weight: 500;
 }
 
 .menu-sep {
@@ -3236,6 +3330,27 @@ th.num .sort-btn {
   }
 }
 
+@media (max-width: 640px) {
+  .cmdbar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 6px 10px 8px;
+    gap: 6px;
+  }
+  .cmdbar .filter {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    min-width: 100%;
+  }
+  .cmdbar .cmd-spacer {
+    flex: 1 1 auto;
+  }
+  .cmdbar .cmd-actions {
+    gap: 6px;
+  }
+}
+
 @media (max-width: 480px) {
   .avatar {
     display: none;
@@ -3252,5 +3367,10 @@ th.num .sort-btn {
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
     scroll-behavior: auto !important;
+  }
+  .popover.lg-popover[data-starting-style],
+  .popover.lg-popover[data-ending-style] {
+    translate: none !important;
+    scale: 1 !important;
   }
 }

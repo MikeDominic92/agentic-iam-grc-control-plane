@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { Dialog } from '@base-ui/react/dialog';
 import type { Profile, ReceiptsVerifyResponse } from '../api/types';
@@ -197,7 +197,7 @@ export interface CommandBarProps {
 
 export function CommandBar(p: CommandBarProps) {
   return (
-    <header className="cmdbar glass" data-testid="command-bar">
+    <header className="cmdbar" data-testid="command-bar">
       <button type="button" className="btn btn-quiet btn-icon cmd-menu" onClick={p.onMenu} aria-label="Open navigation" data-testid="nav-menu">
         <IconMenu />
       </button>
@@ -274,59 +274,110 @@ export interface UtilityProps {
   onVerify: () => void;
   onExportZip: () => void;
   receipts: ReceiptsVerifyResponse | null;
+  signingAlg: string;
   evalLine: string;
   storage: string;
   resetBusy: boolean;
 }
 
+const HUB_URL = 'https://6b1a2570c74087c2aa3ba576--mikedominic-portfolio-26.netlify.app/';
+
 export function UtilityMenu(u: UtilityProps) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const btn = triggerRef.current;
+    const pop = popupRef.current;
+    if (!btn || !pop) return;
+    const tr = btn.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    if (pr.width < 1 || pr.height < 1) return;
+    const dx = Math.round(tr.left + tr.width / 2 - (pr.left + pr.width));
+    const dy = Math.round(tr.top + tr.height / 2 - pr.top);
+    const sx = Math.max(0.16, tr.width / pr.width);
+    const sy = Math.max(0.14, tr.height / pr.height);
+    pop.style.setProperty('--lg-dx', `${dx}px`);
+    pop.style.setProperty('--lg-dy', `${dy}px`);
+    pop.style.setProperty('--lg-sx', sx.toFixed(3));
+    pop.style.setProperty('--lg-sy', sy.toFixed(3));
+  }, [open]);
+
   const run = (fn: () => void) => () => {
     setOpen(false);
     fn();
   };
+  const receiptSummary = u.receipts
+    ? u.receipts.valid
+      ? `${u.receipts.count}/${u.receipts.count} ${u.signingAlg}`
+      : `BROKEN · ${u.receipts.count}`
+    : 'checking';
+
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger className="btn btn-quiet btn-icon" aria-label="Utilities" data-testid="utility-trigger">
-        <IconMore />
+      <Popover.Trigger
+        ref={triggerRef}
+        className="btn btn-quiet btn-icon lg-trigger"
+        aria-label="Utilities"
+        data-glass-morphing={open ? 'true' : undefined}
+        data-testid="utility-trigger"
+      >
+        <span className="lg-trigger-face">
+          <IconMore />
+        </span>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner side="bottom" align="end" sideOffset={8} collisionPadding={8}>
-          <Popover.Popup className="popover glass" data-testid="utility-menu">
+        <Popover.Positioner className="lg-positioner" side="bottom" align="end" sideOffset={6} collisionPadding={12}>
+          <Popover.Popup ref={popupRef} className="popover glass lg-popover" data-testid="utility-menu">
             <Popover.Title className="sr-only">Utilities</Popover.Title>
-            <dl className="menu-status">
-              <dt>Engine</dt>
-              <dd>browser, seed 20261207</dd>
-              <dt>Receipts</dt>
-              <dd>{u.receipts ? `${u.receipts.valid ? 'VERIFIED' : 'BROKEN'} · ${u.receipts.count}` : 'checking'}</dd>
-              <dt>Golden evals</dt>
-              <dd>{u.evalLine}</dd>
-              <dt>Storage</dt>
-              <dd>{u.storage}</dd>
-            </dl>
-            <div className="menu-sep" />
-            <button type="button" className="menu-item menu-only-mobile" onClick={run(u.onVerify)} data-testid="menu-verify-chain">
-              Verify Chain
-            </button>
-            <button type="button" className="menu-item menu-only-mobile" onClick={run(u.onExportZip)} data-testid="menu-export-zip">
-              Export Signed ZIP
-            </button>
-            <button type="button" className="menu-item" onClick={run(u.onReset)} disabled={u.resetBusy} data-testid="reset-demo">
-              Reset Demo
-            </button>
-            <button type="button" className="menu-item" onClick={run(u.onExportState)} data-testid="export-state">
-              Export State (.json)
-            </button>
-            <button type="button" className="menu-item" onClick={run(u.onImportState)} data-testid="import-state">
-              Import State (.json)
-            </button>
-            <div className="menu-sep" />
-            <button type="button" className="menu-item" onClick={run(u.onEvalStatus)} data-testid="open-evals">
-              Eval Status
-            </button>
-            <button type="button" className="menu-item" onClick={run(u.onWalkthrough)} data-testid="open-walkthrough">
-              Guided Walkthrough
-            </button>
+            <div className="lg-popover-content">
+              <dl className="menu-status">
+                <dt>Engine</dt>
+                <dd>seed 20261207</dd>
+                <dt>Receipts</dt>
+                <dd>{receiptSummary}</dd>
+                <dt>Golden evals</dt>
+                <dd>{u.evalLine}</dd>
+                <dt>Storage</dt>
+                <dd>{u.storage}</dd>
+              </dl>
+              <div className="menu-sep" />
+              <button type="button" className="menu-item menu-only-mobile" onClick={run(u.onVerify)} data-testid="menu-verify-chain">
+                Verify Chain
+              </button>
+              <button type="button" className="menu-item menu-only-mobile" onClick={run(u.onExportZip)} data-testid="menu-export-zip">
+                Export Signed ZIP
+              </button>
+              <button type="button" className="menu-item" onClick={run(u.onReset)} disabled={u.resetBusy} data-testid="reset-demo">
+                Reset Demo
+              </button>
+              <button type="button" className="menu-item" onClick={run(u.onExportState)} data-testid="export-state">
+                Export State (.json)
+              </button>
+              <button type="button" className="menu-item" onClick={run(u.onImportState)} data-testid="import-state">
+                Import State (.json)
+              </button>
+              <div className="menu-sep" />
+              <button type="button" className="menu-item" onClick={run(u.onEvalStatus)} data-testid="open-evals">
+                Eval Status
+              </button>
+              <button type="button" className="menu-item" onClick={run(u.onWalkthrough)} data-testid="open-walkthrough">
+                Guided Walkthrough
+              </button>
+              <div className="menu-sep" />
+              <a
+                className="menu-item menu-hub-link"
+                href={HUB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-hub-link="true"
+                onClick={() => setOpen(false)}
+              >
+                ← Portfolio Hub (6 Systems)
+              </a>
+            </div>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

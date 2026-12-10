@@ -103,7 +103,7 @@ for (const theme of THEMES) {
         expect(a.computed.h1).toContain('Instrument Sans');
         expect(a.computed.body).toContain('IBM Plex Sans');
         expect(a.computed.mono).toContain('Fira Code');
-        expect(a.command_bar_glass).toContain('blur(16px)');
+        expect(a.command_bar_glass).toBe('none');
       }
 
       // The inspector drawer is audited too.
@@ -153,12 +153,19 @@ for (const theme of THEMES) {
 }
 
 test('reduced motion and reduced transparency fall back cleanly', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce', contrast: 'more' });
   await open(page);
+  await page.getByTestId('utility-trigger').click();
+  await expect(page.getByTestId('utility-menu')).toBeVisible();
+  expect(await page.getByTestId('utility-trigger').getAttribute('data-glass-morphing')).toBe('true');
+  expect(await page.getByTestId('utility-menu').evaluate((el) => getComputedStyle(el).backdropFilter)).toContain('blur(20px)');
+  await expect(page.getByTestId('utility-menu').locator('[data-hub-link="true"]')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce', contrast: 'more' });
   const r = await page.evaluate(() => ({
     bar: getComputedStyle(document.querySelector('[data-testid="command-bar"]')!).backdropFilter,
+    pop: getComputedStyle(document.querySelector('[data-testid="utility-menu"]')!).backdropFilter,
     dur: getComputedStyle(document.querySelector('.btn')!).transitionDuration,
   }));
   expect(r.bar).toBe('none');
+  expect(r.pop).toBe('none');
   expect(r.dur.split(',').every((d) => d.trim() === '0s')).toBe(true);
 });

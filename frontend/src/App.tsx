@@ -553,7 +553,8 @@ export function App() {
               onVerify: () => void verifyChain(),
               onExportZip: () => void exportZip(),
               receipts,
-              evalLine: evals ? `${evals.passed_cases}/${evals.total_cases} browser` : 'loading',
+              signingAlg,
+              evalLine: evals ? `${evals.passed_cases}/${evals.total_cases} Evals` : 'loading',
               storage: storageLabel,
               resetBusy,
             }}
