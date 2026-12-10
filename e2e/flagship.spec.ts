@@ -49,17 +49,39 @@ test.describe('golden path and shell', () => {
     expect(g.consoleErrors.concat(g.pageErrors, g.badResponses, g.external)).toEqual([]);
   });
 
-  test('theorem blocks are 2px left-ruled monograph blocks that open the inspector', async ({ page }) => {
+  test('guardrail chips SOD-001..006 show live counts and open the formal rule in the inspector', async ({ page }) => {
     await open(page);
     const t = page.getByTestId('theorem-SOD-001');
     await expect(t.locator('.theorem-label')).toHaveText('Rule SOD-001');
-    const style = await t.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { w: s.borderLeftWidth, ls: s.borderLeftStyle, radius: s.borderTopLeftRadius, caps: getComputedStyle(el.querySelector('.theorem-label')!).fontVariantCaps };
-    });
-    expect(style).toEqual({ w: '2px', ls: 'solid', radius: '0px', caps: 'all-small-caps' });
+    await expect(t.locator('.theorem-count')).toHaveText(/\d+ blocked|\d+ drift|holds/);
+    // Chips replace the paragraph wall: compact, no highlighter fill anywhere on the canvas.
+    const box = await t.boundingBox();
+    expect(box!.height).toBeLessThan(80);
+    expect(await page.locator('main .hl, main mark').count()).toBe(0);
     await t.click();
     await expect(page.getByTestId('inspector-title')).toHaveText('Rule SOD-001');
+    await expect(page.getByTestId('rule-statement')).toContainText('Action(g)');
+    await expect(page.getByTestId('rule-proof')).toContainText('Counterexample.');
+  });
+
+  test('risk ledger sits above the fold with segment pills, sorting, and Inspect & Scope', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    const head = await page.getByTestId('identity-ledger').locator('tbody tr').first().boundingBox();
+    expect(head!.y + head!.height).toBeLessThan(900);
+    await expect(page.getByTestId('posture-strip').locator('.card')).toHaveCount(4);
+    await page.getByTestId('segment-wildcard').click();
+    const n = Number((await page.getByTestId('segment-wildcard').locator('.pill-count').textContent())!);
+    await expect(page.getByTestId('identity-ledger').locator('tbody tr')).toHaveCount(n);
+    await page.getByTestId('segment-all').click();
+    await page.getByTestId('sort-name').click();
+    await expect(page.getByTestId('identity-ledger').locator('th[aria-sort="ascending"]')).toHaveCount(1);
+    const first = await page.getByTestId('identity-ledger').locator('tbody .row-link').first().textContent();
+    const names = await page.getByTestId('identity-ledger').locator('tbody .row-link').allTextContents();
+    expect(first).toBe([...names].sort((a, b) => a.localeCompare(b))[0]);
+    await page.getByTestId('sort-risk').click();
+    await page.getByTestId('inspect-ag-02').click();
+    await expect(page.getByTestId('inspector-diff')).toContainText('sts:GetCallerIdentity');
   });
 
   test('folders switch instantly, ?tab=architecture and the audit seal open the proof view', async ({ page }) => {
@@ -97,7 +119,7 @@ test.describe('golden path and shell', () => {
     await expect(page.getByTestId('vault')).toHaveAttribute('data-rail', 'collapsed');
   });
 
-  test('mobile slide-over navigation replaces the rail below 900px', async ({ page }) => {
+  test('mobile slide-over navigation replaces the rail at 960px and below', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page);
     await expect(page.locator('.rail')).toBeHidden();

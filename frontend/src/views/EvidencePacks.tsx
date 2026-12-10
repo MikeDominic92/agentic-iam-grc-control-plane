@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import { useApp } from '../state';
 import { HONESTY_NOTICE } from '../lib/evidenceZip';
 import { CodeBlock } from '../components/CodeBlock';
-import { Standfirst } from './AccessRiskLedger';
+import { PageHeader } from './AccessRiskLedger';
 
 export function SignedZipPanel() {
   const { exportZip, zip, zipBusy, zipError } = useApp();
   return (
-    <section className="section" aria-labelledby="zip-title" data-testid="zip-panel">
+    <section className="card section" aria-labelledby="zip-title" data-testid="zip-panel">
       <div className="section-head">
         <h2 className="section-title" id="zip-title">
           Signed evidence ZIP
@@ -87,10 +87,24 @@ export function EvidencePacks() {
   const blocked = summary.questionnaire_claim_status === 'BLOCKED';
   return (
     <article className="folio" data-testid="view-crosswalk">
-      <header className="folio-head">
-        <h1 className="folio-title">OSCAL Evidence Packs</h1>
-        <Standfirst fallback="Fifteen NIST SP 800-53 controls mapped across six frameworks, with freshness gating every claim." />
-      </header>
+      <PageHeader title="OSCAL Evidence Packs" fallback="Fifteen NIST SP 800-53 controls mapped across six frameworks, with freshness gating every claim." />
+
+      <div className="statstrip" aria-label="Evidence freshness">
+        {[
+          { label: 'Fresh evidence', n: summary.fresh, tone: 'emerald' },
+          { label: 'Expiring soon', n: summary.expiring, tone: 'amber' },
+          { label: 'Expired, claims blocked', n: summary.expired, tone: 'crimson' },
+          { label: 'Framework mappings', n: summary.mappings, tone: 'accent' },
+        ].map((x) => (
+          <div key={x.label} className="statbox" data-tone={x.tone}>
+            <span className="statbox-n num">{x.n}</span>
+            <span className="statbox-l">
+              <span className="status-dot" data-tone={x.tone} aria-hidden="true" />
+              {x.label}
+            </span>
+          </div>
+        ))}
+      </div>
 
       <div className="verdict" data-verdict={blocked ? 'EXPLICIT_DENY' : 'ALLOW'} data-testid="claim-banner">
         <span className="verdict-word">Questionnaire claims {summary.questionnaire_claim_status}</span>
@@ -102,7 +116,7 @@ export function EvidencePacks() {
 
       <SignedZipPanel />
 
-      <section className="section" aria-labelledby="cw-title">
+      <section className="card section" aria-labelledby="cw-title">
         <div className="section-head">
           <h2 className="section-title" id="cw-title">
             Control crosswalk
@@ -136,9 +150,16 @@ export function EvidencePacks() {
                     </button>
                     <span className="sub">{c.title}</span>
                   </td>
-                  <td className={`word ${c.status === 'pass' ? 'word-allow' : c.status === 'warn' ? 'word-warn' : 'word-deny'}`}>{c.status.toUpperCase()}</td>
-                  <td className={`word ${c.evidence.freshness === 'fresh' ? 'word-muted' : c.evidence.freshness === 'expiring' ? 'word-warn' : 'word-deny'}`}>
-                    {c.evidence.freshness} <span className="sub num">{c.evidence.age_days}d</span>
+                  <td>
+                    <span className="status-pill" data-status={`ctl-${c.status}`}>
+                      {c.status.toUpperCase()}
+                    </span>
+                  </td>
+                  <td>
+                    <span className="status-pill" data-status={`ev-${c.evidence.freshness}`}>
+                      {c.evidence.freshness}
+                    </span>{' '}
+                    <span className="sub num">{c.evidence.age_days}d</span>
                   </td>
                   {frameworks
                     .filter((f) => f.id !== 'NIST 800-53')

@@ -4,7 +4,7 @@ import { api, ApiError } from '../api/client';
 import type { JitEvaluateBody, JitEvaluateResponse, JitRequest, SourceSystem } from '../api/types';
 import { rulesForRequest } from '../lib/guardrails';
 import { fmtTime } from '../lib/format';
-import { Standfirst } from './AccessRiskLedger';
+import { PageHeader } from './AccessRiskLedger';
 
 const SYSTEMS: SourceSystem[] = ['AWS IAM', 'Okta', 'Entra ID', 'Drata'];
 type Form = Omit<JitEvaluateBody, 'profile_id' | 'requested_hours'> & { hours: string };
@@ -115,15 +115,36 @@ export function JitDesk() {
   const hoursNum = Number(hours);
   const hoursOk = Number.isFinite(hoursNum) && hoursNum > 0 && hoursNum <= 4;
   const ledger = (receipts?.receipts ?? []).slice(-8).reverse();
+  const all = identities.jit_requests;
+  const tally = {
+    awaiting: all.filter((r) => r.status === 'pending' && r.policy_decision === 'READY_FOR_HUMAN_GATE').length,
+    blocked: all.filter((r) => r.status === 'blocked').length,
+    approved: all.filter((r) => r.status === 'approved').length,
+    denied: all.filter((r) => r.status === 'denied').length,
+  };
 
   return (
     <article className="folio" data-testid="view-jit">
-      <header className="folio-head">
-        <h1 className="folio-title">JIT Approval Desk</h1>
-        <Standfirst fallback="Requests pass every guardrail before a named human may approve them for four hours or less." />
-      </header>
+      <PageHeader title="JIT Approval Desk" fallback="Requests pass every guardrail before a named human may approve them for four hours or less." />
 
-      <section className="section" aria-labelledby="queue-title">
+      <div className="statstrip" aria-label="Request queue totals">
+        {[
+          { label: 'Awaiting human', n: tally.awaiting, tone: 'accent' },
+          { label: 'Blocked by guardrail', n: tally.blocked, tone: 'crimson' },
+          { label: 'Approved, auto-revoking', n: tally.approved, tone: 'emerald' },
+          { label: 'Denied', n: tally.denied, tone: 'neutral' },
+        ].map((x) => (
+          <div key={x.label} className="statbox" data-tone={x.tone}>
+            <span className="statbox-n num">{x.n}</span>
+            <span className="statbox-l">
+              <span className="status-dot" data-tone={x.tone} aria-hidden="true" />
+              {x.label}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <section className="card section" aria-labelledby="queue-title">
         <div className="section-head">
           <h2 className="section-title" id="queue-title">
             Request ledger
@@ -160,12 +181,25 @@ export function JitDesk() {
                       </button>
                       <span className="sub">{r.requester_name}</span>
                     </td>
-                    <td className="mono">{r.scope}</td>
-                    <td className="num">{r.requested_hours}</td>
-                    <td className={`word ${v.cls}`} data-testid={`jit-verdict-${r.id}`}>
-                      {v.text}
+                    <td>
+                      <code className={`scope-code ${/\*/.test(r.scope) ? 'is-wild' : ''}`}>{r.scope}</code>
                     </td>
-                    <td className="mono hide-sm">{rulesForRequest(r.blocked_rules).join(', ') || 'none'}</td>
+                    <td className="num">{r.requested_hours}</td>
+                    <td>
+                      <span className={`vpill ${v.cls}`} data-testid={`jit-verdict-${r.id}`}>
+                        {v.text}
+                      </span>
+                    </td>
+                    <td className="hide-sm">
+                      <span className="chips">
+                        {rulesForRequest(r.blocked_rules).map((x) => (
+                          <span key={x} className="chip mono" data-tone="crimson">
+                            {x}
+                          </span>
+                        ))}
+                        {rulesForRequest(r.blocked_rules).length === 0 && <span className="sub">none</span>}
+                      </span>
+                    </td>
                   </tr>
                 );
               })}
@@ -175,7 +209,7 @@ export function JitDesk() {
       </section>
 
       {selected && (
-        <section className="section" aria-labelledby="gate-title">
+        <section className="card section" aria-labelledby="gate-title">
           <div className="section-head">
             <h2 className="section-title" id="gate-title">
               Human gate for <span className="mono">{selected.id}</span>
@@ -189,7 +223,7 @@ export function JitDesk() {
               {selected.requester_name} requests <span className="mono">{selected.scope}</span> on <span className="mono">{selected.resource}</span> for{' '}
               <span className="num">{selected.requested_hours}h</span>.
             </p>
-            <p className={`word ${verdictWord(selected).cls}`} data-testid="gate-verdict">
+            <p className={`vpill ${verdictWord(selected).cls}`} data-testid="gate-verdict">
               {verdictWord(selected).text}
             </p>
             <ul className="prose" style={{ margin: 0, paddingLeft: 18 }}>
@@ -244,7 +278,7 @@ export function JitDesk() {
       )}
 
       <div className="two-col">
-        <section className="section" aria-labelledby="sim-title" data-testid="jit-simulator">
+        <section className="card section" aria-labelledby="sim-title" data-testid="jit-simulator">
           <div className="section-head">
             <h2 className="section-title" id="sim-title">
               Evaluate a new request
@@ -315,12 +349,12 @@ export function JitDesk() {
           </div>
         </section>
 
-        <section className="section" aria-labelledby="chain-title" data-testid="receipt-ledger">
+        <section className="card section" aria-labelledby="chain-title" data-testid="receipt-ledger">
           <div className="section-head">
             <h2 className="section-title" id="chain-title">
               SHA-256 receipt chain
             </h2>
-            <span className={`word ${receipts?.valid ? 'word-allow' : 'word-deny'}`} data-testid="chain-status">
+            <span className={`vpill ${receipts?.valid ? 'word-allow' : 'word-deny'}`} data-testid="chain-status">
               {receipts ? (receipts.valid ? 'VERIFIED' : 'BROKEN') : 'CHECKING'}
             </span>
           </div>

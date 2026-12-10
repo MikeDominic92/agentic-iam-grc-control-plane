@@ -145,11 +145,11 @@ test.describe('operator flows', () => {
     await expect(page.getByTestId('walkthrough')).toBeVisible();
   });
 
-  test('theme toggle switches to the Obsidian palette', async ({ page }) => {
+  test('theme toggle switches to the Deep Midnight Vault palette', async ({ page }) => {
     await open(page);
     await page.getByTestId('theme-toggle').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(13, 17, 20)');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(10, 15, 28)');
     await folder(page, 'evaluator');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
 import { LAYER_LABEL, LAYER_ORDER, statementSource, type LayerId, type PrincipalStatus, type TestTuple } from '../lib/iamEvaluator';
-import { CodeBlock, Diff } from '../components/CodeBlock';
+import { CodeBlock, Diff, PolicySplitDiff } from '../components/CodeBlock';
 import { ProvenanceLine } from '../components/Inspector';
-import { Standfirst } from './AccessRiskLedger';
+import { PageHeader } from './AccessRiskLedger';
 
 const STATE_WORD: Record<string, { text: string; cls: string }> = {
   pass: { text: 'pass', cls: 'word-allow' },
@@ -24,12 +24,12 @@ function IamWorkbenchPanel() {
   const editorId = `iam-editor-${active}`;
 
   return (
-    <section className="section" aria-labelledby="iam-title" data-testid="iam-workbench">
+    <section className="card section" aria-labelledby="iam-title" data-testid="iam-workbench">
       <div className="section-head">
         <h2 className="section-title" id="iam-title">
           AWS IAM policy evaluation
         </h2>
-        <span className="section-note">Eight-step AWS order, then the SOD-001 to SOD-006 overlay. Re-evaluates on every keystroke.</span>
+        <span className="section-note">Eight-step AWS order, then the SOD-001 to SOD-006 overlay. Actions match case-insensitively, resources case-sensitively; an unsupported condition operator returns INDETERMINATE.</span>
       </div>
 
       <div className="verdict" data-verdict={ev.verdict} aria-live="polite" data-testid="iam-verdict">
@@ -121,7 +121,7 @@ function IamWorkbenchPanel() {
         </div>
 
         <div className="section" style={{ gap: 12 }}>
-          <h3 style={{ fontSize: 15 }}>Test request</h3>
+          <h3 className="sub-title">Test request</h3>
           <div className="tuple-grid">
             <label className="field wide">
               <span className="field-label">Principal ARN</span>
@@ -157,7 +157,7 @@ function IamWorkbenchPanel() {
             </label>
           </div>
 
-          <h3 style={{ fontSize: 15 }}>Evaluation trace</h3>
+          <h3 className="sub-title">Evaluation trace</h3>
           <ol className="trace" data-testid="iam-trace">
             {ev.trace.map((t) => (
               <li key={`${t.step}-${t.label}`} data-state={t.state}>
@@ -175,7 +175,7 @@ function IamWorkbenchPanel() {
 
       {ev.guardrails.length > 0 && (
         <div className="section" style={{ gap: 8 }}>
-          <h3 style={{ fontSize: 15 }}>Guardrails tripped</h3>
+          <h3 className="sub-title">Guardrails tripped</h3>
           <ul className="prose" style={{ margin: 0, paddingLeft: 18 }} data-testid="iam-guardrails">
             {ev.guardrails.map((g) => (
               <li key={g.rule}>
@@ -188,7 +188,7 @@ function IamWorkbenchPanel() {
 
       {ev.winning && src && (
         <div className="section" style={{ gap: 8 }}>
-          <h3 style={{ fontSize: 15 }}>Winning statement</h3>
+          <h3 className="sub-title">Winning statement</h3>
           <pre className="codeblock-pre" tabIndex={0} aria-label="Winning statement source" data-testid="iam-winning-source">
             <code>
               {src.before}
@@ -201,7 +201,15 @@ function IamWorkbenchPanel() {
 
       {ev.synthesis && (
         <div className="section" data-testid="iam-synthesis">
-          <h3 style={{ fontSize: 15 }}>Least-privilege replacement, 1 hour</h3>
+          <h3 className="sub-title">Least-privilege replacement, 1 hour</h3>
+          <PolicySplitDiff
+            before={wb.layers[ev.winning?.layer ?? 'identity'].text}
+            after={ev.synthesis.policyJson}
+            beforeTitle={`Current ${LAYER_LABEL[ev.winning?.layer ?? 'identity'].toLowerCase()}`}
+            afterTitle="Scoped 1h JIT policy"
+            testId="iam-split-diff"
+          />
+          <h3 className="sub-title">Delta summary</h3>
           <Diff lines={ev.synthesis.diff} testId="iam-diff" />
           <CodeBlock title="IAM policy JSON" text={ev.synthesis.policyJson} testId="synth-policy" />
           <div className="two-col">
@@ -220,7 +228,7 @@ function SodPanel() {
   const rows = useMemo(() => (q ? sod.rows.filter((r) => `${r.user.id} ${r.user.login}`.toLowerCase().includes(q)) : sod.rows), [sod.rows, q]);
   const cols = sod.pairs.length;
   return (
-    <section className="section" aria-labelledby="sod-title" data-testid="sod-workbench">
+    <section className="card section" aria-labelledby="sod-title" data-testid="sod-workbench">
       <div className="section-head">
         <h2 className="section-title" id="sod-title">
           Okta group rules and toxic-pair heatmap
@@ -317,13 +325,7 @@ function SodPanel() {
 export function Evaluator() {
   return (
     <article className="folio" data-testid="view-evaluator">
-      <header className="folio-head">
-        <h1 className="folio-title">Policy and SoD Evaluator</h1>
-        <Standfirst fallback="Edit any policy and watch the verdict recompute in your browser." />
-        <p className="prose">
-          Edit any layer below. Actions match case-insensitively, resources case-sensitively, and an unsupported condition operator returns INDETERMINATE instead of a guess.
-        </p>
-      </header>
+      <PageHeader title="Policy & SoD Evaluator" fallback="Edit any policy and watch the verdict recompute in your browser." />
       <IamWorkbenchPanel />
       <SodPanel />
     </article>

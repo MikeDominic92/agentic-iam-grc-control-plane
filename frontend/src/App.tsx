@@ -9,6 +9,7 @@ import { SEED_OKTA, SEED_PAIRS, evaluateSod } from './lib/oktaSod';
 import { buildEvidenceBundle, downloadBytes, forgetSigningKey, type EvidenceBundle } from './lib/evidenceZip';
 import { SEED, broadcast, idbGet, idbPut, onStorageMode, onSync, readLocal, storageMode, wipeAll, writeLocal } from './lib/storage';
 import { downloadText } from './lib/format';
+import { navCounts, probeSigningAlg } from './lib/posture';
 import { CommandBar, NavDrawer, RailContent } from './components/Chrome';
 import { Inspector } from './components/Inspector';
 import { EvalStatus, Walkthrough } from './components/Dialogs';
@@ -20,6 +21,14 @@ import { EvidencePacks } from './views/EvidencePacks';
 import { AuditProof } from './views/AuditProof';
 
 const DEFAULT_PROFILE = 'conductorone-agentic-iga';
+const PLACEHOLDER: Record<ViewId, string> = {
+  entitlements: 'Filter identities, agents, ARNs...',
+  jit: 'Filter requests, scopes, verdicts...',
+  evaluator: 'Filter SoD heatmap users...',
+  connectors: 'Filter connectors, HTTP codes...',
+  crosswalk: 'Filter controls, frameworks...',
+  architecture: 'Filter...',
+};
 const FOOTER = 'Runs locally in your browser. Synthetic seed 20261207. State persists in this browser profile until reset or evicted. Full FastAPI and PostgreSQL 16 stack in repo.';
 
 const seedWorkbenchState = (): Workbench => ({ iam: seedWorkbench(), okta: { directory: SEED_OKTA, pairs: SEED_PAIRS }, savedAt: 0 });
@@ -95,6 +104,7 @@ export function App() {
   const [zipError, setZipError] = useState('');
   const [freshSeq, setFreshSeq] = useState<number | null>(null);
   const [resetBusy, setResetBusy] = useState(false);
+  const [signingProbe, setSigningProbe] = useState('Ed25519');
   const [storageLabel, setStorageLabel] = useState(storageMode() === 'persistent' ? 'IndexedDB + localStorage' : 'memory only');
   const filterRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
@@ -117,6 +127,14 @@ export function App() {
     setStorageLabel(m === 'persistent' ? 'IndexedDB + localStorage' : 'memory only');
     setStatus(reason);
   }), []);
+
+  useEffect(() => {
+    let alive = true;
+    void probeSigningAlg().then((a) => alive && setSigningProbe(a));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /* Data loading ----------------------------------------------------- */
   const loadProfile = useCallback(async (id: string) => {
@@ -449,6 +467,8 @@ export function App() {
 
   const profile = useMemo(() => profiles.find((p) => p.id === profileId) ?? identities?.profile ?? null, [profiles, profileId, identities]);
 
+  const signingAlg = zip ? (zip.alg === 'Ed25519' ? 'Ed25519' : 'ECDSA P-256') : signingProbe;
+
   const ctx: AppState = {
     apiMode,
     profileId,
@@ -480,13 +500,15 @@ export function App() {
     zip,
     zipBusy,
     zipError,
+    signingAlg,
     freshSeq,
     setFreshSeq,
     say,
   };
 
   const ready = booted && loadedProfile === profileId;
-  const railProps = { view, onView: (v: ViewId) => goTo(v), profiles, profileId, onProfile, receipts };
+  const counts = useMemo(() => navCounts(identities, sod.errors.length ? null : sod.violations, connectors, crosswalk), [identities, sod, connectors, crosswalk]);
+  const railProps = { view, onView: (v: ViewId) => goTo(v), profiles, profileId, onProfile, receipts, counts, signingAlg };
 
   return (
     <AppContext.Provider value={ctx}>
@@ -500,7 +522,7 @@ export function App() {
         data-view={view}
         data-testid="vault"
       >
-        <aside className="rail" aria-label="Vault rail">
+        <aside className="rail" aria-label="Control plane sidebar">
           <RailContent {...railProps} idPrefix="rail" collapsed={railCollapsed} onToggleCollapse={() => setRailCollapsed((c) => !c)} />
         </aside>
 
@@ -510,6 +532,7 @@ export function App() {
             onFilter={setFilter}
             filterRef={filterRef}
             filterLabel={`Filter ${FOLDER_LABEL[view]}`}
+            filterPlaceholder={PLACEHOLDER[view]}
             onMenu={() => setNavOpen(true)}
             onBlockWildcard={blockWildcard}
             onVerify={() => void verifyChain()}

@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp, type RemediationState } from '../state';
 import { mockApi } from '../api/mockEngine';
 import type { ConnectorDebugResponse } from '../api/types';
-import { Standfirst } from './AccessRiskLedger';
+import { PageHeader } from './AccessRiskLedger';
+
+const PROVIDER_LABEL: Record<string, string> = { okta: 'Okta', entra: 'Entra ID', aws: 'AWS IAM', drata: 'Drata' };
 
 const REMEDIATION_LABEL: Record<RemediationState, string> = {
   open: 'Open',
@@ -56,12 +58,32 @@ export function ConnectorDrift() {
 
   return (
     <article className="folio" data-testid="view-connectors">
-      <header className="folio-head">
-        <h1 className="folio-title">Connector Drift</h1>
-        <Standfirst fallback="Fourteen synthetic Okta, Entra ID, AWS IAM, and Drata sync responses, each diagnosed deterministically." />
-      </header>
+      <PageHeader title="Connector Drift" fallback="Fourteen synthetic Okta, Entra ID, AWS IAM, and Drata sync responses, each diagnosed deterministically." />
 
-      <section className="section" aria-labelledby="logs-title">
+      <div className="statstrip" aria-label="Connector health by provider" data-testid="connector-health">
+        {(['okta', 'entra', 'aws', 'drata'] as const).map((prov) => {
+          const mine = connectors.connectors.filter((c) => c.provider === prov);
+          const failing = mine.filter((c) => c.http_status >= 400).length;
+          const tone = failing === 0 ? 'emerald' : failing === mine.length ? 'crimson' : 'amber';
+          return (
+            <div key={prov} className="statbox" data-tone={tone}>
+              <span className="statbox-top">
+                <span className="statbox-name">{PROVIDER_LABEL[prov]}</span>
+                <span className="badge" data-tone={tone}>
+                  <span className="status-dot" data-tone={tone} aria-hidden="true" />
+                  {failing === 0 ? 'Healthy' : failing === mine.length ? 'Failing' : 'Degraded'}
+                </span>
+              </span>
+              <span className="statbox-n num">
+                {mine.length - failing}/{mine.length}
+              </span>
+              <span className="statbox-l">syncs healthy</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <section className="card section" aria-labelledby="logs-title">
         <div className="section-head">
           <h2 className="section-title" id="logs-title">
             Sync log ledger
@@ -96,8 +118,16 @@ export function ConnectorDrift() {
                     </button>
                     <span className="sub">{l.headline}</span>
                   </td>
-                  <td className={`num ${l.http_status >= 400 ? 'word-deny' : ''}`}>{l.http_status}</td>
-                  <td className={`hide-sm word ${l.severity === 'critical' || l.severity === 'high' ? 'word-deny' : l.severity === 'medium' ? 'word-warn' : 'word-muted'}`}>{l.severity}</td>
+                  <td className="num">
+                    <span className="http-badge num" data-ok={l.http_status < 400 ? 'true' : 'false'}>
+                      {l.http_status}
+                    </span>
+                  </td>
+                  <td className="hide-sm">
+                    <span className="status-pill" data-status={`sev-${l.severity}`}>
+                      {l.severity}
+                    </span>
+                  </td>
                   <td>
                     <label className="sr-only" htmlFor={`rem-${l.id}`}>
                       Remediation state for {l.connector_name}
@@ -124,7 +154,7 @@ export function ConnectorDrift() {
       </section>
 
       <div className="two-col">
-        <section className="section" aria-labelledby="payload-title">
+        <section className="card section" aria-labelledby="payload-title">
           <div className="section-head">
             <h2 className="section-title" id="payload-title">
               Payload
@@ -147,7 +177,7 @@ export function ConnectorDrift() {
             data-testid="payload-editor"
           />
         </section>
-        <section className="section" aria-labelledby="diag-title" aria-live="polite" data-testid="diagnosis">
+        <section className="card section" aria-labelledby="diag-title" aria-live="polite" data-testid="diagnosis">
           <div className="section-head">
             <h2 className="section-title" id="diag-title">
               Diagnosis

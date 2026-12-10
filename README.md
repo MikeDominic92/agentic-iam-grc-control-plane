@@ -20,7 +20,7 @@ AegisJIT blocks wildcard and toxic access grants before a human can approve them
 ## 30-Second Browser Test
 
 1. Open the [live demo](https://aegisjit-flagship-26.netlify.app) (seeded, no login). Click the cobalt `Block Wildcard *:* -> Scope 1h JIT` button in the sticky command bar. The right Inspector drawer shows the `EXPLICIT_DENY` verdict citing `SOD-001` and the 1-hour least-privilege diff.
-2. Open the `Policy and SoD Evaluator` folder in the left rail and edit the Identity Policy JSON so a statement reads `"Action": "*"` (or type a raw `Action:*`). The verdict flips live to `EXPLICIT_DENY` citing `SOD-001`, with the winning statement marked.
+2. Open the `Policy & SoD Evaluator` view in the left sidebar and edit the Identity Policy JSON so a statement reads `"Action": "*"` (or type a raw `Action:*`). The verdict flips live to `EXPLICIT_DENY` citing `SOD-001`, with the winning statement marked.
 3. Press `F5`. Your edits, JIT approvals, and the SHA-256 receipt chain persist. Open the utility menu (the `⋯` button in the command bar) and click `Reset Demo` to restore seed `20261207`.
 
 ## 3-Minute Local Verification

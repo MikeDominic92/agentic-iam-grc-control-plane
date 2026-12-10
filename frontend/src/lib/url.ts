@@ -7,10 +7,10 @@ export type Theme = 'light' | 'dark';
 export const FOLDER_LABEL: Record<ViewId, string> = {
   entitlements: 'Access Risk Ledger',
   jit: 'JIT Approval Desk',
-  evaluator: 'Policy and SoD Evaluator',
+  evaluator: 'Policy & SoD Evaluator',
   connectors: 'Connector Drift',
   crosswalk: 'OSCAL Evidence Packs',
-  architecture: 'Architecture and Audit Proof',
+  architecture: 'Architecture & Audit Proof',
 };
 
 export function readParam(name: string): string | null {

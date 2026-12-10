@@ -80,3 +80,53 @@ export function Diff({ lines, testId }: { lines: Array<{ sign: '-' | '+' | ' '; 
     </ul>
   );
 }
+
+const norm = (l: string) => l.trim().replace(/,$/, '');
+
+/** Side-by-side policy JSON viewer: lines absent from the other side are marked removed or added. */
+export function PolicySplitDiff({ before, after, beforeTitle, afterTitle, testId }: { before: string; after: string; beforeTitle: string; afterTitle: string; testId?: string }) {
+  const bl = before.split('\n');
+  const al = after.split('\n');
+  const bset = new Set(bl.map(norm));
+  const aset = new Set(al.map(norm));
+  const removed = bl.filter((l) => norm(l) && !aset.has(norm(l))).length;
+  const added = al.filter((l) => norm(l) && !bset.has(norm(l))).length;
+  const pane = (lines: string[], other: Set<string>, sign: '-' | '+', title: string, n: number) => (
+    <div className="splitdiff-pane" data-side={sign === '-' ? 'before' : 'after'}>
+      <div className="splitdiff-head">
+        <span className="splitdiff-title">{title}</span>
+        <span className="chip num" data-tone={sign === '-' ? 'crimson' : 'emerald'}>
+          {sign === '-' ? '−' : '+'}
+          {n} lines
+        </span>
+      </div>
+      <div className="splitdiff-scroll" role="region" tabIndex={0} aria-label={title}>
+        <ol className="splitdiff-lines">
+          {lines.map((l, i) => {
+            const changed = norm(l) !== '' && !other.has(norm(l));
+            return (
+              <li key={`${i}-${l}`} data-sign={changed ? sign : ' '}>
+                <span className="ln num" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <span className="sign" aria-hidden="true">
+                  {changed ? sign : ''}
+                </span>
+                <code>
+                  {changed && <span className="sr-only">{sign === '-' ? 'removed ' : 'added '}</span>}
+                  {l || ' '}
+                </code>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </div>
+  );
+  return (
+    <div className="splitdiff" data-testid={testId}>
+      {pane(bl, aset, '-', beforeTitle, removed)}
+      {pane(al, bset, '+', afterTitle, added)}
+    </div>
+  );
+}

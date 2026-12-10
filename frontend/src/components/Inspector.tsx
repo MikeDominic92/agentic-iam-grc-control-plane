@@ -8,8 +8,10 @@ import { THEOREMS, proofFor, rulesForRequest } from '../lib/guardrails';
 import { citationsFor } from '../lib/policy';
 import { fixCommand } from '../lib/connectorFix';
 import { HONESTY_NOTICE } from '../lib/evidenceZip';
+import { ruleTallies } from '../lib/posture';
 import { CodeBlock, Diff } from './CodeBlock';
 import { IconClose } from './Glyphs';
+import { Avatar, RiskMeter } from './IdentityBits';
 
 const isWild = (s: string) => /^\*$|^\*:\*$|^action:\*$|^[a-z0-9-]+:\*$/i.test(s.trim()) || s.trim() === '*';
 
@@ -119,6 +121,21 @@ function IdentityBody({ id }: { id: string }) {
   if (!who) return <p className="notice">Identity not found in this workspace.</p>;
   return (
     <>
+      <div className="id-hero">
+        <Avatar who={who} />
+        <div className="id-hero-text">
+          <span className="id-hero-name">{who.display_name}</span>
+          <span className="sub">
+            {who.title} · {who.department}
+          </span>
+        </div>
+        <RiskMeter score={who.risk_score} />
+      </div>
+      {!wild && (
+        <p className="notice" data-testid="inspector-no-wildcard">
+          No wildcard grant to scope. {who.standing_admin_count ? `${who.standing_admin_count} standing admin grant${who.standing_admin_count === 1 ? '' : 's'} could move to time-boxed JIT.` : 'Every grant already names concrete actions.'}
+        </p>
+      )}
       <dl className="facts">
         <div>
           <dt>Principal</dt>
@@ -165,7 +182,11 @@ function IdentityBody({ id }: { id: string }) {
                     {e.drift_reason && <span className="sub">{e.drift_reason}</span>}
                   </td>
                   <td>{e.system}</td>
-                  <td className={e.grant_type === 'standing' ? 'word word-warn' : 'word word-allow'}>{e.grant_type}</td>
+                  <td>
+                    <span className="status-pill" data-status={e.grant_type === 'standing' ? 'standing' : 'ephemeral'}>
+                      {e.grant_type}
+                    </span>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -329,14 +350,54 @@ function RuleBody({ id }: { id: (typeof THEOREMS)[number]['id'] }) {
   const { identities, crosswalk, goTo, inspect } = useApp();
   const t = THEOREMS.find((x) => x.id === id)!;
   const proof = proofFor(id, identities, crosswalk);
+  const tally = ruleTallies(identities, crosswalk).find((x) => x.id === id)!;
   return (
     <>
-      <p className="theorem-body">{t.statement}</p>
-      <p className="proof">
-        <span className="proof-label">{proof.tripped ? 'Counterexample.' : 'Holds.'}</span>
-        <span className={proof.tripped ? 'hl' : undefined}>{proof.text}</span>
-      </p>
-      <p className="notice">References: {t.refs.join(', ')}</p>
+      <div className="rule-stats">
+        <div className="rule-stat" data-tone={tally.blocked ? 'crimson' : 'neutral'}>
+          <span className="rule-stat-n num">{tally.blocked}</span>
+          <span className="rule-stat-l">requests blocked</span>
+        </div>
+        <div className="rule-stat" data-tone={tally.drift ? 'amber' : 'neutral'}>
+          <span className="rule-stat-n num">{tally.drift}</span>
+          <span className="rule-stat-l">standing drift</span>
+        </div>
+        <div className="rule-stat" data-tone="emerald">
+          <span className="rule-stat-n">Active</span>
+          <span className="rule-stat-l">enforced pre-approval</span>
+        </div>
+      </div>
+      <section className="drawer-section">
+        <h3>{t.title}</h3>
+        <p className="rule-spec" data-testid="rule-statement">
+          {t.statement}
+        </p>
+      </section>
+      <section className="drawer-section">
+        <h3>{proof.tripped ? 'Counterexample' : 'Invariant holds'}</h3>
+        <div className="proof-card" data-tripped={proof.tripped ? 'true' : 'false'} data-testid="rule-proof">
+          <span className="proof-label">{proof.tripped ? 'Counterexample.' : 'Holds.'}</span> {proof.text}
+        </div>
+        {proof.subjects.length > 0 && (
+          <div className="chips" aria-label="Refused requests">
+            {proof.subjects.map((sid) => (
+              <button key={sid} type="button" className="chip chip-btn mono" data-tone="crimson" onClick={() => inspect({ kind: 'request', id: sid })}>
+                {sid}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+      <section className="drawer-section">
+        <h3>Framework references</h3>
+        <div className="chips">
+          {t.refs.map((r) => (
+            <span key={r} className="chip" data-tone="accent">
+              {r}
+            </span>
+          ))}
+        </div>
+      </section>
       <div className="row">
         <button
           type="button"

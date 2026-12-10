@@ -75,6 +75,7 @@ export interface AppState {
   zip: EvidenceBundle | null;
   zipBusy: boolean;
   zipError: string;
+  signingAlg: string;
   freshSeq: number | null;
   setFreshSeq: (seq: number | null) => void;
   say: (msg: string) => void;

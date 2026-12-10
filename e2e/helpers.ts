@@ -24,7 +24,9 @@ export interface Guard {
 }
 
 /** Records console errors, page errors, non-same-origin requests and HTTP >= 400 responses. */
-export function guard(page: Page, origin = 'http://127.0.0.1:8133'): Guard {
+export const ORIGIN = new URL(process.env.AEGIS_BASE_URL || process.env.BASE_URL || 'http://127.0.0.1:8133').origin;
+
+export function guard(page: Page, origin = ORIGIN): Guard {
   const g: Guard = { consoleErrors: [], pageErrors: [], external: [], badResponses: [], requests: 0 };
   page.on('console', (m) => {
     if (m.type() === 'error') g.consoleErrors.push(m.text());
@@ -51,7 +53,7 @@ export async function open(page: Page, query = ''): Promise<void> {
 }
 
 export async function folder(page: Page, id: string): Promise<void> {
-  const mobile = (page.viewportSize()?.width ?? 1440) < 900;
+  const mobile = (page.viewportSize()?.width ?? 1440) <= 960;
   if (mobile) {
     await page.getByTestId('nav-menu').click();
     await page.getByTestId(`drawer-folder-${id}`).click();

@@ -1,4 +1,4 @@
-/* Bespoke vault glyphs: hand-drawn 16 to 28px strokes, no icon library. */
+/* Bespoke control plane glyphs: hand-drawn 16 to 28px strokes, no icon library. */
 import type { ReactNode, SVGProps } from 'react';
 
 type GlyphProps = { size?: number; className?: string } & Omit<SVGProps<SVGSVGElement>, 'width' | 'height'>;
@@ -12,8 +12,8 @@ function Svg({ size = 16, className, children, ...rest }: GlyphProps & { childre
       fill="none"
       stroke="currentColor"
       strokeWidth={1.4}
-      strokeLinecap="square"
-      strokeLinejoin="miter"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
       className={className}
@@ -24,15 +24,14 @@ function Svg({ size = 16, className, children, ...rest }: GlyphProps & { childre
   );
 }
 
-/** Vault emblem: a chamfered door with a keyed bolt, drawn in the accent ink. */
-export function VaultEmblem({ size = 26 }: { size?: number }) {
+/** Brand mark: a shield whose core is a vault key, filled in Vault Cobalt. */
+export function VaultEmblem({ size = 30 }: { size?: number }) {
   return (
-    <svg className="emblem" width={size} height={size} viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-      <path d="M6 2.5h16l3.5 3.5v16L22 25.5H6L2.5 22V6Z" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <circle cx="14" cy="14" r="5.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M14 8.4v2.2M14 17.4v2.2M8.4 14h2.2M17.4 14h2.2" stroke="currentColor" strokeWidth="1.6" />
-      <rect x="12.6" y="12.6" width="2.8" height="2.8" fill="currentColor" />
-      <path d="M6 7v14" stroke="currentColor" strokeWidth="1.6" />
+    <svg className="emblem" width={size} height={size} viewBox="0 0 30 30" aria-hidden="true" focusable="false">
+      <rect x="0.5" y="0.5" width="29" height="29" rx="8" fill="var(--accent)" />
+      <path d="M15 5.5l7.5 2.8v5.6c0 4.9-3.2 8.6-7.5 10.1-4.3-1.5-7.5-5.2-7.5-10.1V8.3Z" fill="none" stroke="var(--on-accent)" strokeWidth="1.7" strokeLinejoin="round" />
+      <circle cx="15" cy="12.6" r="2.6" fill="none" stroke="var(--on-accent)" strokeWidth="1.7" />
+      <path d="M15 15.2v4.6M15 17.6h2" stroke="var(--on-accent)" strokeWidth="1.7" strokeLinecap="round" />
     </svg>
   );
 }
@@ -153,5 +152,52 @@ export const IconBlock = (p: GlyphProps) => (
   <Svg {...p}>
     <circle cx="8" cy="8" r="5.8" />
     <path d="M3.9 12.1l8.2-8.2" />
+  </Svg>
+);
+
+export const IconHuman = (p: GlyphProps) => (
+  <Svg {...p}>
+    <circle cx="8" cy="5.4" r="2.6" />
+    <path d="M3 13.8c.6-2.6 2.6-4 5-4s4.4 1.4 5 4" />
+  </Svg>
+);
+
+export const IconAgent = (p: GlyphProps) => (
+  <Svg {...p}>
+    <rect x="2.8" y="4.8" width="10.4" height="8.4" rx="2.2" />
+    <path d="M8 2.2v2.6M6 8.6v.8M10 8.6v.8M1.2 8.4v1.6M14.8 8.4v1.6" />
+  </Svg>
+);
+
+export const IconSort = ({ dir, ...p }: GlyphProps & { dir: 'ascending' | 'descending' | 'none' }) => (
+  <Svg {...p}>
+    <path d="M5 6.5L8 3.5l3 3" opacity={dir === 'descending' ? 0.3 : 1} />
+    <path d="M5 9.5l3 3 3-3" opacity={dir === 'ascending' ? 0.3 : 1} />
+  </Svg>
+);
+
+export const IconChevron = (p: GlyphProps) => (
+  <Svg {...p}>
+    <path d="M4.5 6.5L8 10l3.5-3.5" />
+  </Svg>
+);
+
+export const IconArrow = (p: GlyphProps) => (
+  <Svg {...p}>
+    <path d="M2.5 8h10.5M9.5 4.5L13 8l-3.5 3.5" />
+  </Svg>
+);
+
+export const IconScope = (p: GlyphProps) => (
+  <Svg {...p}>
+    <circle cx="7" cy="7" r="4.5" />
+    <path d="M10.4 10.4L14 14M5 7h4M7 5v4" />
+  </Svg>
+);
+
+export const IconChain = (p: GlyphProps) => (
+  <Svg {...p}>
+    <path d="M6.6 9.4l2.8-2.8" />
+    <path d="M7.4 4.6l1.3-1.3a2.6 2.6 0 013.7 3.7l-1.3 1.3M8.6 11.4l-1.3 1.3a2.6 2.6 0 01-3.7-3.7l1.3-1.3" />
   </Svg>
 );

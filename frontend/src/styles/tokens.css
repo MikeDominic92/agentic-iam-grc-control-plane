@@ -1,7 +1,7 @@
 /*
- * AegisJIT: Cryptographic Vault Monograph and Risk Ledger.
- * Light (default) is the Archival Vault sheet; dark is the Obsidian Vault. Every text pair here is
- * WCAG 2.2 AA (>= 4.5:1); see DESIGN.md for the computed ratios.
+ * AegisJIT: Cloud IAM and Agentic JIT Control Plane.
+ * Light (default) is Arctic Slate; dark is Deep Midnight Vault. Mirrors tokens.json one to one.
+ * Every text pair is WCAG 2.2 AA (>= 4.5:1); see DESIGN.md section 2.1 for measured ratios.
  */
 @import '@fontsource-variable/instrument-sans/wght.css';
 @import '@fontsource-variable/ibm-plex-sans/wght.css';
@@ -10,67 +10,87 @@
 :root,
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #fafbfa;
-  --rail: #eff2f1;
+  --canvas: #f4f7fb;
   --surface: #ffffff;
-  --surface-solid: #fafbfa;
-  --ink: #11181c;
-  --muted: #4f5b62;
-  --rule: #d6dddc;
-  --rule-strong: #aab6b5;
+  --sunken: #f8fafc;
+  --ink: #0f172a;
+  --muted: #475569;
+  --rule: #e2e8f0;
+  --rule-strong: #cbd5e1;
+  --edge: #7c8ba1;
   --accent: #1b4bd6;
   --on-accent: #ffffff;
-  --proof-hl: #fef08a;
-  --proof-ink: #11181c;
-  --deny: #b42318;
-  --allow: #067647;
-  --warn: #9a3412;
-  --accent-wash: color-mix(in oklch, var(--accent) 7%, var(--surface));
-  --deny-wash: color-mix(in oklch, var(--deny) 7%, var(--surface));
-  --allow-wash: color-mix(in oklch, var(--allow) 7%, var(--surface));
-  --warn-wash: color-mix(in oklch, var(--warn) 8%, var(--surface));
-  --glass-tint: color-mix(in oklch, var(--bg) 84%, transparent);
-  --glass-rim: oklch(1 0 0 / 0.75);
-  --scrim: color-mix(in oklch, var(--ink) 30%, transparent);
-  --lift: -20px 0 44px -26px rgb(17 24 28 / 0.28);
+  --crimson: #dc2626;
+  --crimson-ink: #b91c1c;
+  --amber: #d97706;
+  --amber-ink: #b45309;
+  --emerald: #059669;
+  --emerald-ink: #047857;
+  --accent-wash: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  --accent-line: color-mix(in srgb, var(--accent) 30%, var(--surface));
+  --crimson-wash: color-mix(in srgb, var(--crimson) 8%, var(--surface));
+  --crimson-line: color-mix(in srgb, var(--crimson) 28%, var(--surface));
+  --amber-wash: color-mix(in srgb, var(--amber) 10%, var(--surface));
+  --amber-line: color-mix(in srgb, var(--amber) 32%, var(--surface));
+  --emerald-wash: color-mix(in srgb, var(--emerald) 9%, var(--surface));
+  --emerald-line: color-mix(in srgb, var(--emerald) 30%, var(--surface));
+  --hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --track: #e8edf4;
+  --glass-tint: color-mix(in srgb, var(--surface) 82%, transparent);
+  --glass-rim: oklch(1 0 0 / 0.7);
+  --scrim: color-mix(in srgb, var(--ink) 32%, transparent);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px -12px rgb(15 23 42 / 0.08);
+  --shadow-pop: 0 2px 6px rgb(15 23 42 / 0.06), 0 18px 40px -12px rgb(15 23 42 / 0.2);
+  --shadow-drawer: -24px 0 48px -24px rgb(15 23 42 / 0.25);
+  --rim: inset 0 0 0 0 transparent;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0d1114;
-  --rail: #141a1f;
-  --surface: #1a2229;
-  --surface-solid: #141a1f;
-  --ink: #e6edf3;
-  --muted: #9ba8b4;
-  --rule: #2a353f;
-  --rule-strong: #3d4b57;
-  --accent: #79a8ff;
-  --on-accent: #0d1114;
-  --proof-hl: #3b3414;
-  --proof-ink: #e6edf3;
-  --deny: #fca5a5;
-  --allow: #6ee7b7;
-  --warn: #fcd34d;
-  --accent-wash: color-mix(in oklch, var(--accent) 10%, var(--surface));
-  --deny-wash: color-mix(in oklch, var(--deny) 9%, var(--surface));
-  --allow-wash: color-mix(in oklch, var(--allow) 8%, var(--surface));
-  --warn-wash: color-mix(in oklch, var(--warn) 8%, var(--surface));
-  --glass-tint: color-mix(in oklch, var(--bg) 76%, transparent);
-  --glass-rim: oklch(1 0 0 / 0.08);
-  --scrim: oklch(0 0 0 / 0.55);
-  --lift: none;
+  --canvas: #0a0f1c;
+  --surface: #111827;
+  --sunken: #0d1424;
+  --ink: #e5eaf2;
+  --muted: #94a3b8;
+  --rule: #1f2a3c;
+  --rule-strong: #2b3950;
+  --edge: #5b6b82;
+  --accent: #60a5fa;
+  --on-accent: #0a0f1c;
+  --crimson: #dc2626;
+  --crimson-ink: #f87171;
+  --amber: #d97706;
+  --amber-ink: #fbbf24;
+  --emerald: #059669;
+  --emerald-ink: #34d399;
+  --accent-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --accent-line: color-mix(in srgb, var(--accent) 40%, var(--surface));
+  --crimson-wash: color-mix(in srgb, var(--crimson) 16%, var(--surface));
+  --crimson-line: color-mix(in srgb, var(--crimson) 45%, var(--surface));
+  --amber-wash: color-mix(in srgb, var(--amber) 14%, var(--surface));
+  --amber-line: color-mix(in srgb, var(--amber) 45%, var(--surface));
+  --emerald-wash: color-mix(in srgb, var(--emerald) 14%, var(--surface));
+  --emerald-line: color-mix(in srgb, var(--emerald) 45%, var(--surface));
+  --hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  --track: #1c2638;
+  --glass-tint: color-mix(in srgb, var(--surface) 78%, transparent);
+  --glass-rim: oklch(1 0 0 / 0.06);
+  --scrim: oklch(0 0 0 / 0.6);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-pop: 0 18px 40px -12px rgb(0 0 0 / 0.6);
+  --shadow-drawer: -24px 0 48px -24px rgb(0 0 0 / 0.7);
+  --rim: inset 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
 :root {
   --font-display: 'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'IBM Plex Sans Variable', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Fira Code Variable', 'Fira Code', ui-monospace, monospace;
-  --bar-h: 56px;
-  --rail-w: 220px;
-  --rail-w-collapsed: 64px;
-  --measure: 68ch;
-  --ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --dur: 150ms;
-  --chamfer: 4px;
+  --bar-h: 60px;
+  --rail-w: 244px;
+  --rail-w-collapsed: 68px;
+  --radius-card: 12px;
+  --radius-ctl: 8px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur: 180ms;
 }

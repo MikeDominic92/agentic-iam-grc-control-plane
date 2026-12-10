@@ -15,24 +15,26 @@ export function AuditProof() {
   const rows = (receipts?.receipts ?? []).slice().reverse();
   return (
     <article className="folio" data-testid="view-architecture">
-      <header className="folio-head">
-        <h1 className="folio-title">Architecture and Audit Proof</h1>
-        <p className="standfirst">
-          <Claim k="eval_pass" /> golden cases pass in CI with a <Claim k="wildcard_escalation_leak_rate" /> wildcard escalation leak rate, and every state change in this browser is a link in a
-          SHA-256 chain you can recompute below.
-        </p>
+      <header className="page-head">
+        <div className="page-head-text">
+          <h1 className="page-title">Architecture &amp; Audit Proof</h1>
+          <p className="standfirst">
+            <Claim k="eval_pass" /> golden cases pass in CI with a <Claim k="wildcard_escalation_leak_rate" /> wildcard escalation leak rate, and every state change in this browser is a link in a
+            SHA-256 chain you can recompute below.
+          </p>
+        </div>
       </header>
 
-      <section className="section" aria-labelledby="flow-title">
+      <section className="card section" aria-labelledby="flow-title">
         <div className="section-head">
           <h2 className="section-title" id="flow-title">
             Control flow
           </h2>
         </div>
-        <ol className="steps" style={{ maxWidth: '68ch' }}>
+        <ol className="flow">
           {STAGES.map((s) => (
             <li key={s.name}>
-              <h3 style={{ fontSize: 15 }}>{s.name}</h3>
+              <h3 className="sub-title">{s.name}</h3>
               <p className="prose">{s.body}</p>
               <p className="mono sub">{s.code}</p>
             </li>
@@ -40,7 +42,7 @@ export function AuditProof() {
         </ol>
       </section>
 
-      <section className="section" aria-labelledby="claims-title">
+      <section className="card section" aria-labelledby="claims-title">
         <div className="section-head">
           <h2 className="section-title" id="claims-title">
             Verified claims
@@ -52,13 +54,13 @@ export function AuditProof() {
         </div>
       </section>
 
-      <section className="section" aria-labelledby="receipts-title" data-testid="receipt-table-section">
+      <section className="card section" aria-labelledby="receipts-title" data-testid="receipt-table-section">
         <div className="section-head">
           <h2 className="section-title" id="receipts-title">
             Receipt chain
           </h2>
           <div className="row">
-            <span className={`word ${receipts?.valid ? 'word-allow' : 'word-deny'}`} data-testid="proof-chain-status">
+            <span className={`vpill ${receipts?.valid ? 'word-allow' : 'word-deny'}`} data-testid="proof-chain-status">
               {receipts ? (receipts.valid ? 'VERIFIED' : 'BROKEN') : 'CHECKING'}
             </span>
             <button type="button" className="btn btn-sm" onClick={() => void verifyChain()} data-testid="proof-verify-chain">

@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const here = __dirname;
-const baseURL = process.env.AEGIS_BASE_URL || 'http://127.0.0.1:8133';
+const baseURL = process.env.AEGIS_BASE_URL || process.env.BASE_URL || 'http://127.0.0.1:8133';
 
 export default defineConfig({
   testDir: here,
@@ -24,7 +24,7 @@ export default defineConfig({
     /* Merges every gate's part file into qa-phase3/qa-report.json once all other specs finish. */
     { name: 'report', use: { browserName: 'chromium' }, testMatch: /report\.spec\.ts$/, dependencies: ['chromium'] },
   ],
-  webServer: process.env.AEGIS_BASE_URL
+  webServer: process.env.AEGIS_BASE_URL || process.env.BASE_URL
     ? undefined
     : {
         command: 'npm run build && npm run preview',

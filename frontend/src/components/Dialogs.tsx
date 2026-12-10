@@ -12,7 +12,7 @@ const STEPS: Array<{ title: string; body: string; view?: ViewId; cta?: boolean }
   },
   {
     title: 'Edit a policy yourself',
-    body: 'In Policy and SoD Evaluator, change any Action in the identity policy. Try "Action": "*" or a raw Action:* token, an unsupported condition operator, or broken JSON, and watch the verdict, trace, and diagnostics move with each keystroke.',
+    body: 'In Policy & SoD Evaluator, change any Action in the identity policy. Try "Action": "*" or a raw Action:* token, an unsupported condition operator, or broken JSON, and watch the verdict, trace, and diagnostics move with each keystroke.',
     view: 'evaluator',
   },
   {
