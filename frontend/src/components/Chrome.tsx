@@ -381,6 +381,15 @@ export function UtilityMenu(u: UtilityProps) {
               >
                 ← Portfolio Hub (6 Systems)
               </a>
+              <a
+                className="menu-item menu-hub-link"
+                href="https://github.com/MikeDominic92/agentic-iam-grc-control-plane"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setOpen(false)}
+              >
+                GitHub Repository ↗
+              </a>
             </div>
           </Popover.Popup>
         </Popover.Positioner>
