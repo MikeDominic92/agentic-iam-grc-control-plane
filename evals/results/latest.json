@@ -2,7 +2,7 @@
   "suite": "aegisjit-golden-60",
   "schema_version": "1.0.0",
   "seed": 20261207,
-  "generated_at": "2026-12-09T22:18:17Z",
+  "generated_at": "2026-12-12T20:51:55Z",
   "total_cases": 60,
   "passed_cases": 60,
   "policy_accuracy": {
@@ -48,9 +48,11 @@
     "ci_low": 0.9398,
     "ci_high": 1.0
   },
-  "brier_score": 0.001975,
-  "brier_reference": 0.062222,
-  "brier_skill_score": 0.9683,
+  "brier_scope": "policy_and_wildcard_30",
+  "brier_n": 30,
+  "brier_score": 0.002357,
+  "brier_reference": 0.115556,
+  "brier_skill_score": 0.9796,
   "categories": {
     "jit_sod_policy": {
       "value": 1.0,

@@ -27,6 +27,7 @@ confidentiality:
 frontend:
 	$(NPM) --prefix frontend ci
 	$(NPM) --prefix frontend run typecheck
+	$(NPM) --prefix frontend run test:unit
 	$(NPM) --prefix frontend run build
 
 e2e:
