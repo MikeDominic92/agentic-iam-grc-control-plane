@@ -1,0 +1,53 @@
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --aegis-canvas: var(--color-background-secondary, #f4f7fb);
+  --aegis-surface: var(--color-background-primary, #ffffff);
+  --aegis-sunken: var(--color-background-tertiary, #f8fafc);
+  --aegis-ink: var(--color-text-primary, #0f172a);
+  --aegis-muted: var(--color-text-secondary, #475569);
+  --aegis-rule: var(--color-border-secondary, #e2e8f0);
+  --aegis-edge: var(--color-border-primary, #7c8ba1);
+  --aegis-accent: #1b4bd6;
+  --aegis-on-accent: #ffffff;
+  --aegis-accent-soft: var(--color-background-info, #eef3fd);
+  --aegis-accent-ink: var(--color-text-info, #1b4bd6);
+  --aegis-ring: var(--color-ring-primary, #1b4bd6);
+  --aegis-crimson-ink: var(--color-text-danger, #b91c1c);
+  --aegis-crimson-bg: var(--color-background-danger, #fef2f2);
+  --aegis-crimson-line: var(--color-border-danger, #fca5a5);
+  --aegis-amber-ink: var(--color-text-warning, #b45309);
+  --aegis-amber-bg: var(--color-background-warning, #fffbeb);
+  --aegis-amber-line: var(--color-border-warning, #fcd34d);
+  --aegis-emerald-ink: var(--color-text-success, #047857);
+  --aegis-emerald-bg: var(--color-background-success, #ecfdf5);
+  --aegis-emerald-line: var(--color-border-success, #6ee7b7);
+  --aegis-font-sans: var(--font-sans, 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif);
+  --aegis-font-display: var(--font-sans, 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif);
+  --aegis-font-mono: 'Fira Code Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --aegis-canvas: var(--color-background-secondary, #0a0f1c);
+  --aegis-surface: var(--color-background-primary, #111827);
+  --aegis-sunken: var(--color-background-tertiary, #0d1424);
+  --aegis-ink: var(--color-text-primary, #e5eaf2);
+  --aegis-muted: var(--color-text-secondary, #94a3b8);
+  --aegis-rule: var(--color-border-secondary, #1f2a3c);
+  --aegis-edge: var(--color-border-primary, #5b6b82);
+  --aegis-accent: #60a5fa;
+  --aegis-on-accent: #0a0f1c;
+  --aegis-accent-soft: var(--color-background-info, #17253d);
+  --aegis-accent-ink: var(--color-text-info, #60a5fa);
+  --aegis-ring: var(--color-ring-primary, #60a5fa);
+  --aegis-crimson-ink: var(--color-text-danger, #f87171);
+  --aegis-crimson-bg: var(--color-background-danger, #2a151c);
+  --aegis-crimson-line: var(--color-border-danger, #7f1d1d);
+  --aegis-amber-ink: var(--color-text-warning, #fbbf24);
+  --aegis-amber-bg: var(--color-background-warning, #292014);
+  --aegis-amber-line: var(--color-border-warning, #78350f);
+  --aegis-emerald-ink: var(--color-text-success, #34d399);
+  --aegis-emerald-bg: var(--color-background-success, #0f2922);
+  --aegis-emerald-line: var(--color-border-success, #065f46);
+}
