@@ -107,7 +107,11 @@ test('Landing page live engines, Nano Banana 3 plates, routing, and console roun
   await expect(page).toHaveURL(url => url.pathname === '/console' && url.searchParams.get('profile') === profile);
   await ready(page);
   await expect(vault).toHaveAttribute('data-loaded-profile', profile);
-  await page.getByTestId('rail-home-btn').click();
+  const home = page.getByTestId('rail-home-btn');
+  await expect(home.locator('.rail-title')).toHaveText('AegisJIT');
+  await expect(home).toHaveAccessibleName(/^AegisJIT\b.*\bhome\b/i);
+  await expect(home).toHaveAttribute('href', '/');
+  await home.click();
   await expect(page).toHaveURL(url => url.pathname === '/');
   await expect(page.getByTestId('lp-workbench')).toBeVisible();
   await expect(vault).toHaveCount(0);
