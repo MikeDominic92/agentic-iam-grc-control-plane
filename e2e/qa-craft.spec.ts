@@ -7,12 +7,18 @@ import { QA_DIR, folder, guard, open, requireFront, writePart } from './helpers'
 const { default: AxeBuilder } = requireFront('@axe-core/playwright') as { default: typeof import('@axe-core/playwright').default };
 
 const FRAMES = [
+  { width: 320, height: 728 },
   { width: 360, height: 800 },
   { width: 390, height: 844 },
+  { width: 430, height: 932 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1280, height: 800 },
   { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
-const VIEWS = ['entitlements', 'jit', 'evaluator', 'connectors', 'crosswalk', 'architecture'] as const;
+const VIEWS = ['entitlements', 'jit', 'evaluator', 'connectors', 'crosswalk', 'architecture', 'inspector'] as const;
 
 async function audit(page: Page, mobile: boolean) {
   return page.evaluate((isMobile) => {
@@ -32,7 +38,7 @@ async function audit(page: Page, mobile: boolean) {
         // A checkbox's tap target is its wrapping label.
         const target = (input.type === 'checkbox' || input.type === 'radio') && el.closest('label') ? el.closest('label')! : el;
         const r = target.getBoundingClientRect();
-        if (r.width < 43.5 || r.height < 43.5) small.push(`${label(el)} ${r.width.toFixed(0)}x${r.height.toFixed(0)}`);
+        if (r.width < 44 || r.height < 44) small.push(`${label(el)} ${r.width}x${r.height}px`);
       }
     }
     const bar = document.querySelector('[data-testid="command-bar"]')!;
@@ -45,10 +51,25 @@ async function audit(page: Page, mobile: boolean) {
       .map(label);
     const fams = new Set<string>();
     for (const el of Array.from(document.querySelectorAll('body *'))) fams.add(getComputedStyle(el).fontFamily);
-    const content = Array.from(document.querySelectorAll('main, table, textarea, pre, .standfirst, .theorem, .prose, .verdict, .ledger, .heat'));
+    const content = Array.from(document.querySelectorAll(
+      'main, table, textarea, pre, .standfirst, .theorem, .prose, .verdict, .ledger, .heat, .exec-guide, .blast-card, #cedar-workbench, #bitemporal-replay',
+    ));
     const glassOnContent = content.filter((el) => getComputedStyle(el).backdropFilter !== 'none').map(label);
+    const overflow = Math.max(0, document.documentElement.scrollWidth - vw);
+    const overflowing = [];
+    if (overflow) {
+      for (const el of document.body.querySelectorAll('*')) {
+        const r = el.getBoundingClientRect();
+        if (!visible(el) || r.right <= vw) continue;
+        // Skip cells and SVG nodes inside local horizontal scrollers.
+        let parent = el.parentElement;
+        while (parent && getComputedStyle(parent).overflowX === 'visible') parent = parent.parentElement;
+        if (!parent) overflowing.push(`${el.tagName}.${el.classList.value} [${label(el)}] right=${r.right}px`);
+      }
+    }
     return {
-      horizontal_overflow_px: Math.max(0, document.documentElement.scrollWidth - vw),
+      horizontal_overflow_px: overflow,
+      overflowing_elements: overflowing,
       small_touch_targets: small,
       clipped_command_bar: clipped,
       fonts_loaded: {
@@ -73,14 +94,26 @@ for (const theme of THEMES) {
     test(`craft ${f.width}x${f.height} ${theme}`, async ({ page }) => {
       const t0 = Date.now();
       const g = guard(page);
-      const mobile = f.width < 900;
-      await page.setViewportSize({ width: f.width, height: f.height });
+      const mobile = f.width <= 960;
+      const frame = `${f.width}x${f.height}-${theme}`;
+      const keyDevice = [320, 390, 1440].includes(f.width) || (theme === 'light' && [768, 1920].includes(f.width));
+      const screenshot = async (suffix = '', section?: string) => {
+        mkdirSync(QA_DIR, { recursive: true });
+        if (section) await page.locator(section).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await page.screenshot({ path: resolve(QA_DIR, `${frame}${suffix}.png`), animations: 'disabled' });
+      };
+
+      await page.setViewportSize(f);
       await open(page, `?theme=${theme}`);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await page.evaluate(() => document.fonts.ready);
       const views: Record<string, unknown> = {};
-      let axeViolations: Array<{ view: string; id: string; impact: string | null | undefined; nodes: number; help: string }> = [];
+      const axeViolations = [];
       for (const v of VIEWS) {
-        if (v === 'architecture') {
+        if (v === 'inspector') {
+          await page.getByTestId('cta-block-wildcard').click();
+          await expect(page.getByTestId('inspector')).toBeInViewport({ ratio: 0.99 });
+        } else if (v === 'architecture') {
           if (mobile) {
             await page.getByTestId('nav-menu').click();
             await page.getByTestId('drawer-audit-seal').click();
@@ -89,53 +122,55 @@ for (const theme of THEMES) {
         } else if (v !== 'entitlements') {
           await folder(page, v);
         }
+        if (mobile) await expect(page.getByTestId('nav-drawer')).toBeHidden();
         await page.evaluate(() => window.scrollTo(0, 0));
         const a = await audit(page, mobile);
         views[v] = a;
         const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-        axeViolations = axeViolations.concat(axe.violations.map((x) => ({ view: v, id: x.id, impact: x.impact, nodes: x.nodes.length, help: x.help })));
-        expect(a.horizontal_overflow_px, `${v} overflow`).toBe(0);
-        expect(a.small_touch_targets, `${v} touch targets`).toEqual([]);
-        expect(a.clipped_command_bar, `${v} command bar`).toEqual([]);
-        expect(a.inter_families, `${v} Inter`).toEqual([]);
-        expect(a.glass_on_content, `${v} glass on content`).toEqual([]);
-        expect(a.fonts_loaded, `${v} fonts`).toEqual({ instrument_sans: true, ibm_plex_sans: true, fira_code: true });
+        const context = `${frame} ${v}`;
+        for (const violation of axe.violations) {
+          const { id, impact, nodes, help } = violation;
+          const details = nodes.map(({ target, failureSummary }) => ({ target, failureSummary }));
+          console.log(context, id, JSON.stringify(details));
+          axeViolations.push({ view: v, id, impact, nodes: nodes.length, help, details });
+        }
+        // Collect every affected view before failing the frame.
+        if (a.horizontal_overflow_px || a.small_touch_targets.length || a.clipped_command_bar.length) {
+          console.log(context, JSON.stringify({
+            overflow_px: a.horizontal_overflow_px, elements: a.overflowing_elements,
+            small_touch_targets: a.small_touch_targets, clipped_command_bar: a.clipped_command_bar,
+          }));
+        }
+        expect.soft(a.horizontal_overflow_px, `${context} overflow`).toBe(0);
+        expect.soft(a.small_touch_targets, `${context} touch targets`).toEqual([]);
+        expect.soft(a.clipped_command_bar, `${context} command bar`).toEqual([]);
+        expect(a.inter_families, `${context} Inter`).toEqual([]);
+        expect(a.glass_on_content, `${context} glass on content`).toEqual([]);
+        expect(a.fonts_loaded, `${context} fonts`).toEqual({ instrument_sans: true, ibm_plex_sans: true, fira_code: true });
         expect(a.computed.h1).toContain('Instrument Sans');
         expect(a.computed.body).toContain('IBM Plex Sans');
         expect(a.computed.mono).toContain('Fira Code');
         expect(a.command_bar_glass).toBe('none');
-      }
 
-      // The inspector drawer is audited too.
-      await page.getByTestId('cta-block-wildcard').click();
-      await expect(page.getByTestId('inspector')).toBeVisible();
-      await page.waitForTimeout(250);
-      const axeDrawer = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-      axeViolations = axeViolations.concat(axeDrawer.violations.map((x) => ({ view: 'inspector', id: x.id, impact: x.impact, nodes: x.nodes.length, help: x.help })));
-      const drawerOverflow = await page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth));
-      expect(drawerOverflow).toBe(0);
-
-      const shot = (f.width === 1440 || (f.width === 390 && theme === 'light')) && true;
-      if (shot) {
-        await page.getByTestId('inspector-close').click();
-        mkdirSync(QA_DIR, { recursive: true });
-        if (f.width === 1440) {
-          await folder(page, 'entitlements');
-        } else {
-          await folder(page, 'entitlements');
-        }
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await page.waitForTimeout(200);
-        await page.screenshot({ path: resolve(QA_DIR, `${f.width}x${f.height}-${theme}.png`) });
-        if (f.width === 1440) {
-          await page.getByTestId('cta-block-wildcard').click();
-          await expect(page.getByTestId('inspector')).toBeVisible();
-          await page.waitForTimeout(250);
-          await page.screenshot({ path: resolve(QA_DIR, `${f.width}x${f.height}-${theme}-inspector.png`) });
+        if (v === 'entitlements' && keyDevice) await screenshot();
+        if (f.width !== 1440) continue;
+        if (v === 'entitlements') {
+          await page.getByTestId('blast-principal-select').selectOption('ag-02');
+          await page.getByTestId('blast-simulate-1h').click();
+          await expect(page.getByTestId('blast-sim-summary')).toContainText('->');
+          await screenshot('-blast', '#blast-radius-section');
+        } else if (v === 'evaluator' && theme === 'light') {
+          await screenshot('-cedar', '#cedar-workbench');
+        } else if (v === 'architecture') {
+          await page.getByTestId('bitemporal-milestone-orphaned-read').click();
+          await expect(page.getByTestId('bitemporal-discrepancies')).toContainText('Noah Petrakis');
+          await screenshot('-replay', '#bitemporal-replay');
+        } else if (v === 'inspector') {
+          await screenshot('-inspector');
         }
       }
 
-      writePart(`craft-${f.width}x${f.height}-${theme}`, {
+      writePart(`craft-${frame}`, {
         viewport: `${f.width}x${f.height}`,
         theme,
         duration_ms: Date.now() - t0,
