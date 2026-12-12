@@ -19,7 +19,7 @@ const LABELS: Record<string, string> = {
   crosswalk_exact_match: 'Crosswalk exact match',
   evidence_schema_validity: 'Evidence schema validity',
   overall_accuracy: 'Overall accuracy',
-  brier_skill_score: 'Brier skill score',
+  brier_skill_score: 'Policy calibration skill (30 cases)',
 };
 
 export function Claim({ k }: { k: string }) {
@@ -35,10 +35,10 @@ export function ClaimTable() {
   return (
     <div className="table-wrap">
       <table className="ledger" data-testid="claims-table">
-        <caption className="sr-only">Verified claims from claims.json</caption>
+        <caption className="sr-only">Verified benchmark claims</caption>
         <thead>
           <tr>
-            <th>Claim ({CLAIMS.source})</th>
+            <th>Benchmark</th>
             <th className="num">Value</th>
           </tr>
         </thead>

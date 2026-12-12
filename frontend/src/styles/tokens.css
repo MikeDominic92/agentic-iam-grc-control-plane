@@ -1,4 +1,4 @@
-/* Aegis uses Executive Midnight by default and Arctic Slate in light mode. */
+/* Aegis uses Executive Obsidian by default and Mercury White in light mode. */
 @import '@fontsource-variable/instrument-sans/wght.css';
 @import '@fontsource-variable/ibm-plex-sans/wght.css';
 @import '@fontsource-variable/fira-code/wght.css';
@@ -6,16 +6,19 @@
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #090e1a;
-  --surface: #111827;
-  --sunken: #0d1424;
-  --ink: #e5eaf2;
-  --muted: #94a3b8;
-  --rule: #1f2a3c;
-  --rule-strong: #2b3950;
-  --edge: #5b6b82;
+  --canvas: #09090b;
+  --surface: #111114;
+  --sunken: #18181c;
+  --well: #141418;
+  --ink: #f4f4f5;
+  --muted: #a1a1aa;
+  --rule: rgba(255, 255, 255, 0.08);
+  --rule-strong: rgba(255, 255, 255, 0.16);
+  --edge: #63636e;
   --accent: #60a5fa;
-  --on-accent: #090e1a;
+  --btn-primary-bg: #2563eb;
+  --btn-primary-hover: #1d4ed8;
+  --on-accent: #ffffff;
   --cobalt-stroke: #3b82f6;
   --crimson: #ef4444;
   --crimson-ink: #f87171;
@@ -23,36 +26,38 @@
   --amber-ink: #fbbf24;
   --emerald: #10b981;
   --emerald-ink: #34d399;
-  --accent-wash: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  --accent-line: color-mix(in srgb, var(--accent) 40%, var(--surface));
-  --crimson-wash: color-mix(in srgb, var(--crimson) 16%, var(--surface));
-  --crimson-line: color-mix(in srgb, var(--crimson) 45%, var(--surface));
-  --amber-wash: color-mix(in srgb, var(--amber) 14%, var(--surface));
-  --amber-line: color-mix(in srgb, var(--amber) 45%, var(--surface));
-  --emerald-wash: color-mix(in srgb, var(--emerald) 14%, var(--surface));
-  --emerald-line: color-mix(in srgb, var(--emerald) 45%, var(--surface));
+  --accent-wash: #121722;
+  --accent-line: rgba(59, 130, 246, 0.35);
+  --crimson-wash: #171316;
+  --crimson-line: rgba(239, 68, 68, 0.28);
+  --amber-wash: #171512;
+  --amber-line: rgba(245, 158, 11, 0.28);
+  --emerald-wash: #111715;
+  --emerald-line: rgba(16, 185, 129, 0.28);
+  --offline: #52525b;
+  --track: #27272a;
   --hover: color-mix(in srgb, var(--ink) 6%, transparent);
-  --track: #1c2638;
-  --glass-tint: color-mix(in srgb, var(--surface) 78%, transparent);
-  --glass-rim: oklch(1 0 0 / 0.06);
   --scrim: oklch(0 0 0 / 0.6);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-pop: 0 18px 40px -12px rgb(0 0 0 / 0.6);
   --shadow-drawer: -24px 0 48px -24px rgb(0 0 0 / 0.7);
-  --rim: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --canvas: #f4f7fb;
+  --canvas: #ffffff;
   --surface: #ffffff;
-  --sunken: #f8fafc;
-  --ink: #0f172a;
-  --muted: #475569;
-  --rule: #e2e8f0;
-  --rule-strong: #cbd5e1;
-  --edge: #7c8ba1;
-  --accent: #1b4bd6;
+  --sunken: #f8f9fa;
+  --well: #ffffff;
+  --ink: #09090b;
+  --muted: #52525b;
+  --rule: #e5e7eb;
+  --rule-strong: #d4d4d8;
+  --edge: #71717a;
+  --accent: #1d4ed8;
+  --btn-primary-bg: #1d4ed8;
+  --btn-primary-hover: #1e40af;
   --on-accent: #ffffff;
   --cobalt-stroke: #2563eb;
   --crimson: #dc2626;
@@ -61,22 +66,21 @@
   --amber-ink: #b45309;
   --emerald: #059669;
   --emerald-ink: #047857;
-  --accent-wash: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  --accent-line: color-mix(in srgb, var(--accent) 30%, var(--surface));
-  --crimson-wash: color-mix(in srgb, var(--crimson) 8%, var(--surface));
-  --crimson-line: color-mix(in srgb, var(--crimson) 28%, var(--surface));
-  --amber-wash: color-mix(in srgb, var(--amber) 10%, var(--surface));
-  --amber-line: color-mix(in srgb, var(--amber) 32%, var(--surface));
-  --emerald-wash: color-mix(in srgb, var(--emerald) 9%, var(--surface));
-  --emerald-line: color-mix(in srgb, var(--emerald) 30%, var(--surface));
+  --accent-wash: #f3f6fd;
+  --accent-line: rgba(37, 99, 235, 0.30);
+  --crimson-wash: #fdf6f6;
+  --crimson-line: rgba(220, 38, 38, 0.28);
+  --amber-wash: #fdf9f4;
+  --amber-line: rgba(217, 119, 6, 0.32);
+  --emerald-wash: #f3faf7;
+  --emerald-line: rgba(5, 150, 105, 0.30);
+  --offline: #71717a;
+  --track: #e4e4e7;
   --hover: color-mix(in srgb, var(--ink) 5%, transparent);
-  --track: #e8edf4;
-  --glass-tint: color-mix(in srgb, var(--surface) 82%, transparent);
-  --glass-rim: oklch(1 0 0 / 0.7);
   --scrim: color-mix(in srgb, var(--ink) 32%, transparent);
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px -12px rgb(15 23 42 / 0.08);
-  --shadow-pop: 0 2px 6px rgb(15 23 42 / 0.06), 0 18px 40px -12px rgb(15 23 42 / 0.2);
-  --shadow-drawer: -24px 0 48px -24px rgb(15 23 42 / 0.25);
+  --shadow-card: 0 1px 2px rgb(9 9 11 / 0.05), 0 8px 24px -12px rgb(9 9 11 / 0.08);
+  --shadow-pop: 0 2px 6px rgb(9 9 11 / 0.06), 0 18px 40px -12px rgb(9 9 11 / 0.2);
+  --shadow-drawer: -24px 0 48px -24px rgb(9 9 11 / 0.25);
   --rim: inset 0 0 0 0 transparent;
 }
 

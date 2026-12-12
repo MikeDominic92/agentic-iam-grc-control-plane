@@ -26,9 +26,12 @@ function Svg({ size = 16, className, children, ...rest }: GlyphProps & { childre
 
 export function VaultEmblem({ size = 30 }: { size?: number }) {
   return (
-    <svg className="emblem" width={size} height={size} viewBox="0 0 30 30" aria-hidden="true" focusable="false">
-      <path d="M15 1 27 5.5V13c0 7.6-4.9 13.1-12 16C7.9 26.1 3 20.6 3 13V5.5Z" fill="var(--cobalt-stroke)" />
-      <path d="m9.5 14.5 3.8 3.8 7.6-8" fill="none" stroke="var(--on-accent)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+    <svg className="emblem" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <rect width="32" height="32" rx="8" fill="var(--btn-primary-bg, #2563eb)" />
+      <g fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M27 16A11 11 0 1 1 16 5m-2.5-2.5L16 5l-2.5 2.5" />
+        <path d="M14.25 22H13l1.1-4.2a4 4 0 1 1 3.8 0L19 22h-1.25" />
+      </g>
     </svg>
   );
 }
