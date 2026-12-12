@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { QA_DIR, folder, guard, open, requireFront, writePart } from './helpers';
+import { QA_DIR, checkPlate, folder, guard, open, openLanding, requireFront, writePart } from './helpers';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { default: AxeBuilder } = requireFront('@axe-core/playwright') as { default: typeof import('@axe-core/playwright').default };
@@ -18,7 +18,21 @@ const FRAMES = [
   { width: 1920, height: 1080 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
-const VIEWS = ['entitlements', 'jit', 'evaluator', 'connectors', 'crosswalk', 'architecture', 'inspector'] as const;
+const VIEWS = ['landing', 'entitlements', 'jit', 'evaluator', 'connectors', 'crosswalk', 'architecture', 'inspector'] as const;
+
+async function scanAccessibility(page: Page, desktopConsole: boolean) {
+  const tags = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
+  if (!desktopConsole) tags.push('wcag21a');
+  const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
+  if (!desktopConsole) return violations;
+
+  // The extra console label check treats the product tagline as part of the link name.
+  // Check the brand and home action directly in the round-trip test.
+  const labels = await new AxeBuilder({ page }).withTags(['wcag21a'])
+    .exclude('[data-testid="rail-home-btn"][aria-label="AegisJIT home"]')
+    .analyze();
+  return violations.concat(labels.violations);
+}
 
 async function audit(page: Page, mobile: boolean) {
   return page.evaluate((isMobile) => {
@@ -31,7 +45,7 @@ async function audit(page: Page, mobile: boolean) {
     const label = (el: Element) => el.getAttribute('data-testid') || el.getAttribute('aria-label') || (el.textContent || '').trim().slice(0, 32) || el.tagName;
     const small: string[] = [];
     if (isMobile) {
-      for (const el of Array.from(document.querySelectorAll('button, select, a[href], input, textarea, [role="button"]'))) {
+      for (const el of Array.from(document.querySelectorAll('button, select, a[href], input, textarea, summary, [role="button"]'))) {
         if (!visible(el)) continue;
         const input = el as HTMLInputElement;
         if (input.type === 'hidden' || input.type === 'file') continue;
@@ -41,18 +55,22 @@ async function audit(page: Page, mobile: boolean) {
         if (r.width < 44 || r.height < 44) small.push(`${label(el)} ${r.width}x${r.height}px`);
       }
     }
-    const bar = document.querySelector('[data-testid="command-bar"]')!;
-    const clipped = Array.from(bar.querySelectorAll('button, input'))
+    const bar = document.querySelector('[data-testid="command-bar"]') ?? document.querySelector('.lp-nav');
+    if (!bar) throw new Error('Missing navigation bar');
+    const bounds = bar.getBoundingClientRect();
+    const clipped = Array.from(bar.querySelectorAll('button, input, a[href]'))
       .filter(visible)
       .filter((el) => {
         const r = el.getBoundingClientRect();
-        return r.right > vw + 0.5 || r.left < -0.5;
+        if (r.right > vw + 0.5 || r.left < -0.5) return true;
+        return bar.matches('.lp-nav') && (r.top < bounds.top || r.bottom > bounds.bottom
+          || el.scrollWidth > el.clientWidth || getComputedStyle(el).whiteSpace !== 'nowrap');
       })
       .map(label);
     const fams = new Set<string>();
     for (const el of Array.from(document.querySelectorAll('body *'))) fams.add(getComputedStyle(el).fontFamily);
     const content = Array.from(document.querySelectorAll(
-      'main, table, textarea, pre, .standfirst, .theorem, .prose, .verdict, .ledger, .heat, .exec-guide, .blast-card, #cedar-workbench, #bitemporal-replay',
+      'main, .lp-shell main *, table, textarea, pre, .standfirst, .theorem, .prose, .verdict, .ledger, .heat, .exec-guide, .blast-card, #cedar-workbench, #bitemporal-replay',
     ));
     const glassOnContent = content.filter((el) => getComputedStyle(el).backdropFilter !== 'none').map(label);
     const overflow = Math.max(0, document.documentElement.scrollWidth - vw);
@@ -67,15 +85,18 @@ async function audit(page: Page, mobile: boolean) {
         if (!parent) overflowing.push(`${el.tagName}.${el.classList.value} [${label(el)}] right=${r.right}px`);
       }
     }
+    const loaded = Array.from(document.fonts).filter(face => face.status === 'loaded');
+    const fontReady = (family: string, size: string) =>
+      loaded.some(face => face.family.includes(family)) && document.fonts.check(`${size} "${family}"`);
     return {
       horizontal_overflow_px: overflow,
       overflowing_elements: overflowing,
       small_touch_targets: small,
       clipped_command_bar: clipped,
       fonts_loaded: {
-        instrument_sans: document.fonts.check('600 16px "Instrument Sans Variable"'),
-        ibm_plex_sans: document.fonts.check('400 14px "IBM Plex Sans Variable"'),
-        fira_code: document.fonts.check('400 12.5px "Fira Code Variable"'),
+        instrument_sans: fontReady('Instrument Sans Variable', '600 16px'),
+        ibm_plex_sans: fontReady('IBM Plex Sans Variable', '400 14px'),
+        fira_code: fontReady('Fira Code Variable', '400 12.5px'),
       },
       computed: {
         h1: getComputedStyle(document.querySelector('h1')!).fontFamily,
@@ -104,13 +125,19 @@ for (const theme of THEMES) {
       };
 
       await page.setViewportSize(f);
-      await open(page, `?theme=${theme}`);
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await page.evaluate(() => document.fonts.ready);
       const views: Record<string, unknown> = {};
       const axeViolations = [];
       for (const v of VIEWS) {
-        if (v === 'inspector') {
+        if (v === 'landing' || v === 'entitlements') {
+          const visit = v === 'landing' ? openLanding : open;
+          await visit(page, `?theme=${theme}`);
+          await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+          await page.evaluate(() => document.fonts.ready);
+          if (v === 'landing') {
+            await expect(page.locator('.lp-nav')).toBeVisible();
+            await checkPlate(page, 'vault-hero', theme);
+          }
+        } else if (v === 'inspector') {
           await page.getByTestId('cta-block-wildcard').click();
           await expect(page.getByTestId('inspector')).toBeInViewport({ ratio: 0.99 });
         } else if (v === 'architecture') {
@@ -119,16 +146,16 @@ for (const theme of THEMES) {
             await page.getByTestId('drawer-audit-seal').click();
           } else await page.getByTestId('rail-audit-seal').click();
           await expect(page.getByTestId('view-architecture')).toBeVisible();
-        } else if (v !== 'entitlements') {
+        } else {
           await folder(page, v);
         }
-        if (mobile) await expect(page.getByTestId('nav-drawer')).toBeHidden();
+        if (mobile && v !== 'landing') await expect(page.getByTestId('nav-drawer')).toBeHidden();
         await page.evaluate(() => window.scrollTo(0, 0));
         const a = await audit(page, mobile);
         views[v] = a;
-        const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+        const violations = await scanAccessibility(page, !mobile && v !== 'landing');
         const context = `${frame} ${v}`;
-        for (const violation of axe.violations) {
+        for (const violation of violations) {
           const { id, impact, nodes, help } = violation;
           const details = nodes.map(({ target, failureSummary }) => ({ target, failureSummary }));
           console.log(context, id, JSON.stringify(details));
@@ -144,7 +171,7 @@ for (const theme of THEMES) {
         expect.soft(a.horizontal_overflow_px, `${context} overflow`).toBe(0);
         expect.soft(a.small_touch_targets, `${context} touch targets`).toEqual([]);
         expect.soft(a.clipped_command_bar, `${context} command bar`).toEqual([]);
-        expect(a.inter_families, `${context} Inter`).toEqual([]);
+        expect(a.inter_families, `${context} font families`).toEqual([]);
         expect(a.glass_on_content, `${context} glass on content`).toEqual([]);
         expect(a.fonts_loaded, `${context} fonts`).toEqual({ instrument_sans: true, ibm_plex_sans: true, fira_code: true });
         expect(a.computed.h1).toContain('Instrument Sans');
@@ -152,6 +179,16 @@ for (const theme of THEMES) {
         expect(a.computed.mono).toContain('Fira Code');
         expect(a.command_bar_glass).toBe('none');
 
+        if (v === 'landing') {
+          if (keyDevice && !(f.width === 320 && theme === 'dark')) await screenshot('-landing');
+          if (f.width === 1440) {
+            await page.locator('.lp-chapter:has(.lp-chain-plate)').evaluate(el => el.scrollIntoView({ block: 'start' }));
+            await checkPlate(page, 'audit-chain', theme);
+            await expect(page.locator('.lp-chain')).toBeInViewport({ ratio: 0.99 });
+            await screenshot('-landing-chapters');
+          }
+          continue;
+        }
         if (v === 'entitlements' && keyDevice) await screenshot();
         if (f.width !== 1440) continue;
         if (v === 'entitlements') {

@@ -41,6 +41,7 @@ test('merge qa-phase3/qa-report.json', async () => {
     persistence_reset_import: parts['gate-persistence']?.pass === true,
     zero_egress: parts['gate-egress']?.pass === true,
     phase5_features: parts['gate-phase5']?.pass === true,
+    landing_and_mcp: parts['gate-landing']?.pass === true,
   };
   const screenshots = [
     '320x728-light.png', '320x728-dark.png',
@@ -52,6 +53,13 @@ test('merge qa-phase3/qa-report.json', async () => {
     '1440x900-light-blast.png', '1440x900-dark-blast.png',
     '1440x900-light-cedar.png',
     '1440x900-light-replay.png', '1440x900-dark-replay.png',
+    '320x728-light-landing.png',
+    '390x844-light-landing.png', '390x844-dark-landing.png',
+    '768x1024-light-landing.png',
+    '1440x900-light-landing.png', '1440x900-dark-landing.png',
+    '1440x900-light-landing-chapters.png', '1440x900-dark-landing-chapters.png',
+    '1920x1080-light-landing.png',
+    'mcp-app-light.png', 'mcp-app-dark.png',
   ].map((f) => {
     const path = resolve(QA_DIR, f);
     return { file: `qa-phase3/${f}`, bytes: existsSync(path) ? statSync(path).size : 0 };
@@ -59,6 +67,8 @@ test('merge qa-phase3/qa-report.json', async () => {
   const report = { generated_at: new Date().toISOString(), seed: 20261207, totals, gates, screenshots, parts };
   writeFileSync(resolve(QA_DIR, 'qa-report.json'), `${JSON.stringify(report, null, 2)}\n`);
   expect(totals.craft_frames).toBe(18);
+  for (const [frame, part] of craft) expect(part.views.landing, frame).toBeDefined();
+  expect(views).toHaveLength(18 * 8);
   expect(totals.console_errors).toBe(0);
   expect(totals.axe_violations).toBe(0);
   expect(totals.horizontal_overflow_views).toBe(0);
@@ -70,5 +80,6 @@ test('merge qa-phase3/qa-report.json', async () => {
   expect(totals.http_errors).toBe(0);
   expect(totals.floor_blockers).toBe(0);
   expect(Object.values(gates).every(Boolean), JSON.stringify(gates)).toBe(true);
+  expect(screenshots).toHaveLength(26);
   for (const shot of screenshots) expect(shot.bytes, shot.file).toBeGreaterThan(10_000);
 });
