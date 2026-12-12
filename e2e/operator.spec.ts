@@ -145,13 +145,18 @@ test.describe('operator flows', () => {
     await expect(page.getByTestId('walkthrough')).toBeVisible();
   });
 
-  test('theme toggle switches to the Deep Midnight Vault palette', async ({ page }) => {
+  test('theme toggle switches between Executive Midnight dark default and Arctic Slate light', async ({ page }) => {
     await open(page);
-    await page.getByTestId('theme-toggle').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(10, 15, 28)');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(9, 14, 26)');
+    await page.getByTestId('theme-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(244, 247, 251)');
     await folder(page, 'evaluator');
     await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.getByTestId('theme-toggle').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(9, 14, 26)');
   });
 });

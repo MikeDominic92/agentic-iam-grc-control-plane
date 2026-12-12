@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { QA_DIR, checkPlate, folder, guard, open, openLanding, requireFront, writePart } from './helpers';
+import { QA_DIR, folder, guard, open, openLanding, requireFront, writePart } from './helpers';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { default: AxeBuilder } = requireFront('@axe-core/playwright') as { default: typeof import('@axe-core/playwright').default };
@@ -132,7 +132,8 @@ for (const theme of THEMES) {
           await page.evaluate(() => document.fonts.ready);
           if (v === 'landing') {
             await expect(page.locator('.lp-nav')).toBeVisible();
-            await checkPlate(page, 'vault-hero', theme);
+            await expect(page.locator('.lp-vault-canvas')).toHaveCount(0);
+            await expect(page.locator('img[src*="vault-hero"], img[src*="audit-chain"]')).toHaveCount(0);
           }
         } else if (v === 'inspector') {
           await page.getByTestId('cta-block-wildcard').click();
@@ -155,7 +156,7 @@ for (const theme of THEMES) {
           await page.getByTestId('nav-menu').click();
           const home = page.getByTestId('drawer-home-btn');
           await expect(home).toBeVisible();
-          await expect(home).toHaveAccessibleName('AegisJIT IAM control plane home');
+          await expect(home).toHaveAccessibleName('Aegis IAM control plane home');
           axeViolations.push(...await scanAccessibility(page, frame, 'nav-drawer'));
           await page.getByTestId('nav-close').click();
           await expect(page.getByTestId('nav-drawer')).toBeHidden();
@@ -182,8 +183,8 @@ for (const theme of THEMES) {
         if (v === 'landing') {
           if (keyDevice && !(f.width === 320 && theme === 'dark')) await screenshot('-landing');
           if (f.width === 1440) {
-            await page.locator('.lp-chapter:has(.lp-chain-plate)').evaluate(el => el.scrollIntoView({ block: 'start' }));
-            await checkPlate(page, 'audit-chain', theme);
+            await page.locator('.lp-chapter:has(.lp-chain)').evaluate(el => el.scrollIntoView({ block: 'start' }));
+            await expect(page.getByTestId('lp-audit-chain-svg')).toBeVisible();
             await expect(page.locator('.lp-chain')).toBeInViewport({ ratio: 0.99 });
             await screenshot('-landing-chapters');
           }

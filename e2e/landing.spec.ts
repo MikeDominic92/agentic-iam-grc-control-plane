@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { QA_DIR, REPO, checkPlate, guard, openLanding, ready, requireFront, writePart, type Guard } from './helpers';
+import { QA_DIR, REPO, guard, openLanding, ready, requireFront, writePart, type Guard } from './helpers';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { default: AxeBuilder } = requireFront('@axe-core/playwright') as { default: typeof import('@axe-core/playwright').default };
@@ -23,33 +23,39 @@ function expectClean(g: Guard) {
 test.describe.configure({ mode: 'serial' });
 let started: number | undefined;
 
-test('Landing page live engines, Nano Banana 3 plates, routing, and console round-trip', async ({ page }) => {
+test('Landing page Dark-Lead gate, 30s Keynote pitch, live SVG audit chain, routing, and console round-trip', async ({ page }) => {
   started = Date.now();
   const g = guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openLanding(page);
   const vault = page.getByTestId('vault');
-  const canvas = page.locator('.lp-vault-canvas');
   await expect(vault).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1, name: 'Stop wildcard access before approval.', exact: true })).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await checkPlate(page, 'vault-hero', 'light');
-  await expect(canvas).toHaveAttribute('data-webgl-ready', 'true', { timeout: 20_000 });
-  await expect(canvas).toHaveAttribute('data-state', 'locked');
+  await expect(page.locator('.lp-vault-canvas')).toHaveCount(0);
+  await expect(page.locator('img[src*="/art/vault-hero"], img[src*="/art/audit-chain"]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Stop employees and AI bots from getting full admin keys.', exact: true })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(9, 14, 26)');
 
+  const workbench = page.getByTestId('lp-workbench');
   const iam = page.getByTestId('lp-iam-verdict');
   const cedar = page.getByTestId('lp-cedar-verdict');
   const scenario = page.getByTestId('lp-scenario-select');
   await expect(scenario).toHaveValue('wildcard');
   await expect(iam).toHaveText('EXPLICIT_DENY');
   await expect(cedar).toHaveText('DENY');
+  await expect(workbench).toHaveAttribute('data-gate-state', 'locked');
   await page.getByTestId('lp-apply-fix').click();
   await expect(iam).toHaveText('ALLOW');
   await expect(cedar).toHaveText('ALLOW');
-  await expect(canvas).toHaveAttribute('data-state', 'scoped');
+  await expect(workbench).toHaveAttribute('data-gate-state', 'scoped');
   await scenario.selectOption('duration');
   await expect(iam).toHaveText('EXPLICIT_DENY');
-  await expect(canvas).toHaveAttribute('data-state', 'locked');
+  await expect(workbench).toHaveAttribute('data-gate-state', 'locked');
+  const editor = page.locator('textarea[data-testid="lp-policy-editor"]');
+  await expect(editor).toBeHidden();
+  await page.locator('summary[data-testid="lp-toggle-code"]').click();
+  await expect(editor).toBeVisible();
+  await expect(editor).toBeEditable();
 
   await page.getByTestId('lp-mode-blast').click();
   await expect(page.getByTestId('lp-blast-principal')).toHaveValue('ag-02');
@@ -66,6 +72,45 @@ test('Landing page live engines, Nano Banana 3 plates, routing, and console roun
   expect(await metric('Reachable zones')).toBeLessThan(reach);
   expect(await metric('Estimated risk score')).toBeLessThan(risk);
   expect(await metric('Wildcards removed')).toBeGreaterThan(0);
+
+  await page.locator('#pitch').scrollIntoViewIfNeeded();
+  const videoSelector = '#pitch video[data-testid="lp-pitch-video"]';
+  const video = page.locator(videoSelector);
+  const poster = '/media/aegisjit-elevator-30s-poster.webp';
+  await expect(video).toBeVisible();
+  await expect(video).toHaveJSProperty('controls', true);
+  await expect(video).toHaveJSProperty('autoplay', false);
+  await expect(video).toHaveAttribute('poster', poster);
+  await expect(video.locator('source[type="video/webm"]')).toHaveCount(1);
+  await expect(video.locator('source[type="video/mp4"]')).toHaveCount(1);
+  await expect(video.locator('track[kind="captions"]')).toHaveCount(1);
+  expect((await page.request.get(poster, { maxRedirects: 0 })).status()).toBe(200);
+  const metadata = await page.evaluate(async selector => {
+    const player = document.querySelector<HTMLVideoElement>(selector)!;
+    if (player.readyState < HTMLMediaElement.HAVE_METADATA && !player.error) {
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Pitch metadata did not load')), 5000);
+        const finish = () => {
+          clearTimeout(timeout);
+          resolve();
+        };
+        player.addEventListener('loadedmetadata', finish, { once: true });
+        player.addEventListener('error', finish, { once: true });
+        if (player.networkState !== HTMLMediaElement.NETWORK_LOADING) player.load();
+      });
+    }
+    return {
+      readyState: player.readyState, videoWidth: player.videoWidth, duration: player.duration,
+      error: player.error?.code ?? null, paused: player.paused,
+    };
+  }, videoSelector);
+  expect(metadata.error).toBeNull();
+  expect(metadata.readyState).toBeGreaterThanOrEqual(1);
+  expect(metadata.videoWidth).toBeGreaterThan(0);
+  expect(metadata.duration).toBeGreaterThanOrEqual(29);
+  expect(metadata.duration).toBeLessThanOrEqual(31);
+  expect(metadata.paused).toBe(true);
+  expectClean(g);
 
   const { claims } = JSON.parse(readFileSync(resolve(REPO, 'claims.json'), 'utf8'));
   for (const key of ['wildcard_escalation_leak_rate', 'eval_pass', 'policy_accuracy', 'brier_skill_score']) {
@@ -87,22 +132,23 @@ test('Landing page live engines, Nano Banana 3 plates, routing, and console roun
   await expect(ledger).toHaveValue('0');
   await expect(page.locator('.lp-narrative code')).toHaveText('0000000000000000');
 
-  const plate = page.locator('.lp-chain-plate');
-  await plate.scrollIntoViewIfNeeded();
-  await expect(plate).toHaveAttribute('data-plate', 'light');
-  await checkPlate(page, 'audit-chain', 'light');
+  await page.locator('.lp-chain').scrollIntoViewIfNeeded();
+  const chain = page.locator('#chapters .lp-chain svg[data-testid="lp-audit-chain-svg"]');
+  await expect(chain).toBeVisible();
+  const receipts = chain.getByRole('button');
+  await expect(receipts).toHaveCount(3);
+  for (const receipt of await receipts.all()) await receipt.click({ trial: true });
   await page.getByTestId('lp-reverify-chain').click();
   await expect(page.locator('.lp-chain-controls time')).toBeVisible();
   await expect(page.locator('.lp-chain-controls strong')).toHaveText('VERIFIED');
 
   const toggle = page.getByTestId('lp-theme-toggle');
   await toggle.click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(plate).toHaveAttribute('data-plate', 'dark');
-  await checkPlate(page, 'vault-hero', 'dark');
-  await checkPlate(page, 'audit-chain', 'dark');
-  await toggle.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(244, 247, 251)');
+  await toggle.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(9, 14, 26)');
 
   await page.getByTestId('lp-hero-cta').click();
   await expect(page).toHaveURL(url => url.pathname === '/console' && !url.searchParams.has('profile'));
@@ -121,8 +167,8 @@ test('Landing page live engines, Nano Banana 3 plates, routing, and console roun
   await ready(page);
   await expect(vault).toHaveAttribute('data-loaded-profile', profile);
   const home = page.getByTestId('rail-home-btn');
-  await expect(home.locator('.rail-title')).toHaveText('AegisJIT');
-  await expect(home).toHaveAccessibleName('AegisJIT IAM control plane home');
+  await expect(home.locator('.rail-title')).toHaveText('Aegis');
+  await expect(home).toHaveAccessibleName('Aegis IAM control plane home');
   await expect(home).toHaveAttribute('href', '/');
   await home.click();
   await expect(page).toHaveURL(url => url.pathname === '/');
@@ -131,7 +177,7 @@ test('Landing page live engines, Nano Banana 3 plates, routing, and console roun
   await page.goto('/console/');
   await ready(page);
   await page.getByTestId('rail-toggle').click();
-  await expect(home).toHaveAccessibleName('AegisJIT home');
+  await expect(home).toHaveAccessibleName('Aegis home');
   expectClean(g);
 });
 

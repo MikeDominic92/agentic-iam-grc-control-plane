@@ -57,16 +57,6 @@ export async function openLanding(page: Page, query = ''): Promise<void> {
   await expect(page.getByTestId('lp-workbench')).toBeVisible();
 }
 
-export async function checkPlate(page: Page, plate: 'vault-hero' | 'audit-chain', theme: 'light' | 'dark') {
-  const image = page.locator(`img[src="/art/${plate}-${theme}.webp"]`);
-  await expect(image).toBeVisible();
-  const width = await image.evaluate(async (img: HTMLImageElement) => {
-    await img.decode();
-    return img.naturalWidth;
-  });
-  expect(width, `${plate} ${theme}`).toBeGreaterThan(0);
-}
-
 export async function folder(page: Page, id: string): Promise<void> {
   const mobile = (page.viewportSize()?.width ?? 1440) <= 960;
   if (mobile) {
