@@ -1,0 +1,19 @@
+WEBVTT
+
+00:00:00.250 --> 00:00:04.554
+This is Aegis. An identity control plane for humans and AI agents.
+
+00:00:05.200 --> 00:00:09.949
+Access fails quietly. One wildcard policy grants an agent full admin.
+
+00:00:10.200 --> 00:00:14.986
+Standing access stays open. Requesters approve themselves. Then auditors ask for proof.
+
+00:00:15.200 --> 00:00:20.466
+Aegis checks AWS IAM, Cedar, and Okta live, refusing unsafe requests before approval.
+
+00:00:20.700 --> 00:00:25.457
+It drafts a one hour scoped policy, requires peer approval, and bounds duration.
+
+00:00:25.650 --> 00:00:29.461
+Each decision seals signed OSCAL proof. Open the live console. No login.
