@@ -31,7 +31,7 @@ SCAN_FILES = (
 )
 SKIP_DIR_NAMES = {"node_modules", "__pycache__", ".git"}
 BINARY_EXTS = {
-    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico", ".bmp",
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".mp4", ".webm", ".ico", ".bmp",
     ".woff", ".woff2", ".ttf", ".otf", ".eot", ".wasm", ".zip", ".gz", ".pdf", ".pyc",
 }
 CODE_EXTS = {".css", ".js", ".ts", ".tsx", ".mjs", ".html"}

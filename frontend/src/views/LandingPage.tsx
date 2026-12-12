@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { MAX_JIT_HOURS, PROFILES, SEED } from '../api/seedData';
+import { PROFILES, SEED } from '../api/seedData';
 import { CLAIMS, Claim, ClaimTable } from '../components/Claims';
-import { IconArrow, IconMoon, IconSun, VaultEmblem } from '../components/Glyphs';
+import { ElevatorPitchPlayer } from '../components/ElevatorPitchPlayer';
+import { IconArrow, IconMoon, IconPlay, IconSun, VaultEmblem } from '../components/Glyphs';
 import { LandingChapters } from '../components/LandingChapters';
-import { LandingWorkbench } from '../components/LandingWorkbench';
+import { LandingWorkbench, type WorkbenchMode } from '../components/LandingWorkbench';
 import { followRoute } from '../lib/router';
 import type { Theme } from '../lib/url';
 
@@ -35,10 +36,11 @@ function Header({ theme, onTheme }: PageProps) {
     <header className="lp-nav" data-scrolled={scrolled}>
       <div className="lp-container lp-nav-inner">
         <a className="lp-brand" href="/" onClick={followRoute}>
-          <VaultEmblem size={28} /><span className="lp-wordmark">AegisJIT</span>
+          <VaultEmblem /><span className="lp-wordmark">Aegis</span>
         </a>
         <nav className="lp-nav-links" aria-label="Landing sections">
-          <a href="#workbench">Workbench</a>
+          <a href="#workbench">Access gate</a>
+          <a href="#pitch">30s pitch</a>
           <a href="#proof">Proof</a>
           <a href="#chapters">Guardrails</a>
           <a href="#presets">Presets</a>
@@ -79,7 +81,7 @@ function RequestSequence() {
   return (
     <section className="lp-band lp-sequence">
       <div className="lp-container">
-        <h2>How every access request moves through the vault.</h2>
+        <h2>How every access request moves through Aegis.</h2>
         <ol className="lp-steps">
           {steps.map(([title, copy], i) => (
             <li key={title}>
@@ -115,6 +117,7 @@ function Presets() {
 }
 
 export function LandingPage({ theme, onTheme }: PageProps) {
+  const [mode, setMode] = useState<WorkbenchMode>('gate');
   return (
     <div className="lp-shell">
       <Header theme={theme} onTheme={onTheme} />
@@ -122,30 +125,38 @@ export function LandingPage({ theme, onTheme }: PageProps) {
         <section className="lp-hero lp-hero-ground">
           <div className="lp-container">
             <div className="lp-hero-head">
-              <h1 className="lp-h1">Stop wildcard access before approval.</h1>
-              <p className="lp-hero-sub">AegisJIT evaluates AWS IAM, Cedar, and Okta rules live, bounds every grant to {MAX_JIT_HOURS === 4 ? 'four' : MAX_JIT_HOURS} hours, and seals decisions in signed OSCAL evidence.</p>
+              <h1 className="lp-h1">Stop employees and AI bots from getting full admin keys.</h1>
+              <p className="lp-hero-sub">Grant 1-hour teammate-approved access with tamper-proof audit proof.</p>
               <div className="lp-hero-cta">
-                <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-hero-cta">Open live console</a>
+                <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-hero-cta">Open live console<IconArrow /></a>
+                <a href="#pitch" className="lp-btn lp-btn-lg" data-testid="lp-hero-pitch-cta"><IconPlay />Watch 30s pitch</a>
               </div>
+              <nav className="lp-eng-links" aria-label="Explore policies and evidence">
+                <a href="#workbench" onClick={() => setMode('iam')}>AWS IAM</a>
+                <a href="#workbench" onClick={() => setMode('cedar')}>Cedar</a>
+                <a href="/console?tab=evaluator" onClick={followRoute}>Okta</a>
+                <a href="#audit-chain">OSCAL</a>
+              </nav>
             </div>
-            <LandingWorkbench theme={theme} />
+            <LandingWorkbench mode={mode} onMode={setMode} />
           </div>
         </section>
+        <ElevatorPitchPlayer />
         <ProofLedger />
-        <LandingChapters theme={theme} />
+        <LandingChapters />
         <RequestSequence />
         <Presets />
         <section className="lp-closing">
           <div className="lp-container">
             <h2>Inspect the full control plane in your browser.</h2>
             <p>Runs locally on synthetic seed {SEED} with zero accounts, zero API keys, and zero external requests.</p>
-            <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-closing-cta">Open AegisJIT console</a>
+            <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-closing-cta">Open Aegis console</a>
           </div>
         </section>
       </main>
       <footer className="lp-footer">
         <div className="lp-container">
-          <span className="lp-wordmark">AegisJIT</span>
+          <span className="lp-wordmark">Aegis</span>
           <p>Runs locally in your browser. Synthetic seed {SEED}. Full FastAPI and PostgreSQL 16 stack in this repository.</p>
           <nav aria-label="Console links">
             <a href="/console" onClick={followRoute}>Console</a>

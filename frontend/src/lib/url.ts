@@ -26,7 +26,7 @@ export function initialView(): ViewId {
 export function initialTheme(): Theme {
   const q = readParam('theme') ?? readParam('mode');
   if (q === 'light' || q === 'dark') return q;
-  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
 }
 
 /** Merge query params into the current URL without adding history entries. */

@@ -1,23 +1,33 @@
-import React, { Suspense, useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { mockApi } from '../api/mockEngine';
-import { DEFAULT_PROFILE } from '../api/seedData';
+import { DEFAULT_PROFILE, MAX_JIT_HOURS } from '../api/seedData';
 import { buildBlastRadius, type BlastGraphModel, type BlastNode } from '../lib/blastRadius';
-import { CEDAR_PRESETS, SEED_CEDAR_POLICIES, evaluateCedar, type CedarEvalResult } from '../lib/cedarEvaluator';
-import { WILDCARD_IDENTITY_POLICY, evaluateWorkbench, seedWorkbench, type EvaluationResult, type Synthesis, type TestTuple } from '../lib/iamEvaluator';
+import { CEDAR_PRESETS, SEED_CEDAR_POLICIES, evaluateCedar } from '../lib/cedarEvaluator';
+import { WILDCARD_IDENTITY_POLICY, evaluateWorkbench, seedWorkbench, type EvaluationResult, type Synthesis } from '../lib/iamEvaluator';
 import { followRoute } from '../lib/router';
-import type { Theme } from '../lib/url';
-import type { VaultStage3DProps } from './VaultStage3D';
+import { IconAgent, IconCloud, IconHuman, IconShield } from './Glyphs';
 
-const VaultStage3D = React.lazy(() => import('./VaultStage3D'));
+export type WorkbenchMode = 'gate' | 'blast' | 'iam' | 'cedar';
+
+type WorkbenchProps = {
+  mode: WorkbenchMode;
+  onMode: (mode: WorkbenchMode) => void;
+};
 
 const scenarios = [
-  { id: 'wildcard', label: 'Provisioning agent requests *:* wildcard', cedar: 1 },
-  { id: 'scoped', label: 'Scoped 1h billing bucket read', cedar: 0 },
-  { id: 'duration', label: 'Standing 8h access request', cedar: 2 },
-  { id: 'terminated', label: 'Departed employee requests S3 read', cedar: 3 },
-  { id: 'self-approval', label: 'Requester approves own grant', cedar: 5 },
+  { id: 'wildcard', label: 'AI bot asks for Full Admin *:*', cedar: 1 },
+  { id: 'scoped', label: 'Scoped 1-hour read-only grant', cedar: 0 },
+  { id: 'duration', label: '8-hour standing request', cedar: 2 },
+  { id: 'terminated', label: 'Departed employee request', cedar: 3 },
+  { id: 'self-approval', label: 'Requester approves own ticket', cedar: 5 },
 ];
 const principals = ['ag-02', 'ag-05', 'ag-06', 'h-01', 'h-06', 'h-17'];
+const HOUR = 3600;
+
+// The preview clock follows the grant even if the map replaces the gate.
+function previewDeadline() {
+  return Date.now() + HOUR * 1000;
+}
 
 function loadScenario(id: string) {
   const scenario = scenarios.find((s) => s.id === id)!;
@@ -29,7 +39,7 @@ function loadScenario(id: string) {
 
   const preset = CEDAR_PRESETS[scenario.cedar].request;
   const request = { ...preset, context: { ...preset.context, durationHours: Number(iam.tuple.durationHours) } };
-  return { id, iam, request, cedarText: SEED_CEDAR_POLICIES };
+  return { id, iam, request, cedarText: SEED_CEDAR_POLICIES, expiresAt: id === 'scoped' ? previewDeadline() : null };
 }
 
 function applyScope(scenario: ReturnType<typeof loadScenario>, fix: Synthesis) {
@@ -51,6 +61,7 @@ function applyScope(scenario: ReturnType<typeof loadScenario>, fix: Synthesis) {
   return {
     ...scenario,
     id: ['terminated', 'self-approval'].includes(scenario.id) ? scenario.id : 'scoped',
+    expiresAt: previewDeadline(),
     iam: {
       layers: { ...iam.layers, identity: { ...iam.layers.identity, text } },
       tuple: { ...iam.tuple, durationHours: '1', contextJson },
@@ -75,76 +86,6 @@ export function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
   event.preventDefault();
   tabs[next].focus();
   tabs[next].click();
-}
-
-function VaultBay(props: VaultStage3DProps) {
-  const { theme, state, stateLabel, ruleCode } = props;
-  return (
-    <div className="lp-vault-bay" data-state={state}>
-      <div className="lp-vault-viewport">
-        <img src={theme === 'dark' ? '/art/vault-hero-dark.webp' : '/art/vault-hero-light.webp'}
-          alt="Machined titanium vault aperture with cobalt sapphire optical core and crimson-to-emerald mechanical lock"
-          className="lp-vault-poster" width={1600} height={900} decoding="async" />
-        <Suspense fallback={null}><VaultStage3D {...props} /></Suspense>
-      </div>
-      <div className="lp-vault-readout" aria-live="polite">
-        <strong data-tone={state}>{stateLabel}</strong>
-        <code>{ruleCode ?? (state === 'scoped' ? '1h JIT' : state === 'locked' ? 'Denied' : 'Review')}</code>
-      </div>
-    </div>
-  );
-}
-
-interface VerdictProps {
-  iam: EvaluationResult;
-  cedar: CedarEvalResult;
-  tuple: TestTuple;
-  apply: (fix: Synthesis) => void;
-}
-
-function Verdict({ iam, cedar, tuple, apply }: VerdictProps) {
-  const rule = iam.guardrails[0] ?? cedar.guardrails[0];
-  const source = iam.guardrails[0]?.provenance;
-  const errors = [...iam.diagnostics.map((item) => item.message), ...cedar.errors];
-  const fix = iam.synthesis;
-  return (
-    <div className="lp-eval-verdict">
-      <div className="lp-dual" aria-live="polite">
-        <div>AWS IAM engine<strong data-testid="lp-iam-verdict" data-tone={iam.verdict === 'ALLOW' ? 'scoped' : 'locked'}>{iam.verdict}</strong></div>
-        <div>Cedar policy engine<strong data-testid="lp-cedar-verdict" data-tone={cedar.verdict === 'ALLOW' ? 'scoped' : 'locked'}>{cedar.verdict}</strong></div>
-      </div>
-      <div className="lp-provenance">
-        {errors.length > 0 && <div role="alert" data-tone="locked">{errors.join(' ')}</div>}
-        {rule ? <>
-          <strong><code data-tone="locked">{rule.rule}</code> {rule.title}</strong>
-          {source ? <code>{source.policy} -&gt; {source.sid} -&gt; <span>{source.field} {source.pattern}</span></code> : <span>{rule.detail}</span>}
-        </> : iam.verdict !== 'ALLOW' ? iam.headline : cedar.verdict !== 'ALLOW' ? cedar.plainSummary :
-          <strong data-tone="scoped">All six guardrails pass. Ready for human approval.</strong>}
-      </div>
-      <div className="lp-remedy">
-        {fix && (
-          <div className="lp-diff" tabIndex={0} role="region" aria-label="Synthesized one-hour policy changes">
-            {fix.diff.map(({ sign, text }, index) => (
-              <code key={index} data-sign={sign}>{sign} {text}</code>
-            ))}
-          </div>
-        )}
-        {!fix && (
-          <dl className="lp-scope">
-            <dt>IAM resource</dt><dd><code>{tuple.resource}</code></dd>
-            <dt>Duration</dt><dd>{tuple.durationHours}h</dd>
-            <dt>Principal</dt><dd>{tuple.principalStatus}</dd>
-            <dt>Approver</dt><dd>{tuple.approverId}</dd>
-            {iam.winning && <><dt>Statement</dt><dd><code>{iam.winning.sid}</code></dd></>}
-          </dl>
-        )}
-        <div className="lp-actions">
-          {fix && <button type="button" className="lp-btn" data-testid="lp-apply-fix" onClick={() => apply(fix)}>Apply 1h scoped policy</button>}
-          <a href="/console?tab=evaluator" onClick={followRoute}>Inspect Terraform and CLI</a>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 const columns = ['owner', 'principal', 'grant', 'target'];
@@ -218,43 +159,106 @@ function BlastDiagram({ graph }: { graph: BlastGraphModel }) {
   );
 }
 
-function blastState(graph: BlastGraphModel): Omit<VaultStage3DProps, 'theme'> {
-  const principal = graph.nodes.find((node) => node.kind === 'principal');
-  if (principal?.status === 'terminated') return { state: 'locked', ruleCode: 'SOD-004', stateLabel: 'Departed principal' };
-  const wildcard = graph.nodes.find((node) => node.kind === 'grant' && node.wildcard);
-  if (wildcard) return { state: 'locked', ruleCode: 'SOD-001', stateLabel: 'Standing wildcard active' };
-  for (const node of graph.nodes) {
-    if (node.kind === 'target' && node.pair?.conflict === 'violation') {
-      return { state: 'locked', ruleCode: node.pair.ruleId, stateLabel: 'Conflicting duties held' };
-    }
-  }
-  if (graph.nodes.some((node) => node.kind === 'grant' && node.simulated)) return { state: 'scoped', stateLabel: 'Bounded 1h detent active' };
-  const admin = graph.nodes.some((node) => node.kind === 'grant' && node.grant.privilege === 'admin' && node.grant.grant_type === 'standing');
-  return { state: 'drifting', stateLabel: admin ? 'Standing admin access' : 'Check conflicting duties' };
+type Scenario = ReturnType<typeof loadScenario>;
+
+function targets(graph: BlastGraphModel) {
+  return graph.nodes.filter((node) => node.kind === 'target' && !node.pair);
 }
 
-export function LandingWorkbench({ theme }: { theme: Theme }) {
-  const [blast, setBlast] = useState(false);
-  const [editingCedar, setEditingCedar] = useState(false);
-  const [scenario, setScenario] = useState(() => loadScenario('wildcard'));
-  const [principal, setPrincipal] = useState('ag-02');
-  const [simulate1h, setSimulation] = useState(false);
-  const [hopDepth, setHops] = useState<1 | 2>(2);
-  const identities = useMemo(() => mockApi.identities(DEFAULT_PROFILE), []);
-  // Hop depth changes the drawing only. A conflict on a hidden target still locks the gate.
-  const exposure = useMemo(() => buildBlastRadius(identities, principal, { simulate1h, hopDepth: 2 }), [identities, principal, simulate1h]);
-  const graph = useMemo(() => hopDepth === 2 ? exposure : buildBlastRadius(identities, principal, { simulate1h, hopDepth }),
-    [exposure, identities, principal, simulate1h, hopDepth]);
-  const { beforeTargets, afterTargets, riskBefore, riskAfter, wildcardRemoved } = graph.simulation;
-  const { iam, cedarText, request } = scenario;
-  const evaluation = useMemo(() => evaluateWorkbench(iam), [iam]);
-  const cedar = useMemo(() => evaluateCedar(cedarText, request), [cedarText, request]);
-  const ruleCode = evaluation.guardrails[0]?.rule ?? cedar.guardrails[0]?.rule;
-  const allowed = evaluation.verdict === 'ALLOW' && cedar.verdict === 'ALLOW';
-  const vault: VaultStage3DProps = blast
-    ? { theme, ...blastState(exposure), riskScore: simulate1h ? riskAfter : riskBefore }
-    : { theme, ruleCode, state: allowed ? 'scoped' : 'locked',
-        stateLabel: allowed ? 'Bounded 1h detent active' : ruleCode ? `Gate locked by ${ruleCode}` : 'Gate locked by policy' };
+function GateZones({ standing, scoped, allowed, ruleCode, scenario }: {
+  standing: BlastGraphModel;
+  scoped: BlastGraphModel;
+  allowed: boolean;
+  ruleCode?: string;
+  scenario: Scenario;
+}) {
+  const { beforeTargets, afterTargets, riskBefore, riskAfter } = standing.simulation;
+  const reachable = new Set(targets(scoped).map((node) => node.id));
+  const request = scenario.id === 'wildcard'
+    ? <><span className="nowrap">Provisioning Agent (ag-02)</span> requests Full Admin (*:*)</>
+    : scenarios.find((item) => item.id === scenario.id)?.label;
+  return (
+    <div className="lp-zones">
+      <div className="lp-request">
+        <IconAgent size={26} />
+        <div>
+          <h2>{allowed ? 'Drafted Safe Pass: 1-Hour Read-Only Access' : request}</h2>
+          <p>{allowed
+            ? <>{beforeTargets - afterTargets} broad AWS zones locked out · Narrowed {beforeTargets} -&gt; {afterTargets} zones · Risk cut {riskBefore} -&gt; {riskAfter}</>
+            : <>All {beforeTargets} cloud zones exposed · Blocked before human review by {ruleCode ?? 'policy'}</>}</p>
+        </div>
+      </div>
+      <ul className="lp-targets">
+        {targets(standing).map(({ id, label, detail }) => {
+          const retained = reachable.has(id);
+          const status = detail === 'AWS IAM' ? '1H READ' : 'SCOPED';
+          return (
+            <li key={id}>
+              <IconCloud size={18} />
+              <span>{label}</span>
+              <span className="lp-pill" data-tone={!allowed ? 'locked' : retained ? 'scoped' : undefined}>
+                {!allowed ? 'EXPOSED' : retained ? status : 'LOCKED'}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function Expiry({ expiresAt }: { expiresAt: number | null }) {
+  const [remaining, setRemaining] = useState(HOUR);
+  useEffect(() => {
+    if (expiresAt === null) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timer: number;
+    const update = () => {
+      const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (!seconds) window.clearInterval(timer);
+    };
+    function sync() {
+      window.clearInterval(timer);
+      if (motion.matches) setRemaining(HOUR);
+      else {
+        timer = window.setInterval(update, 1000);
+        update();
+      }
+    }
+    sync();
+    motion.addEventListener('change', sync);
+    return () => {
+      window.clearInterval(timer);
+      motion.removeEventListener('change', sync);
+    };
+  }, [expiresAt]);
+
+  return (
+    <div className="lp-expiry">
+      <svg width="48" height="48" viewBox="0 0 48 48" fill="none" strokeWidth="4" aria-hidden="true">
+        <circle cx="24" cy="24" r="20" stroke="var(--track)" />
+        <circle cx="24" cy="24" r="20" stroke={expiresAt ? 'var(--emerald)' : 'var(--crimson)'}
+          pathLength={HOUR} strokeDasharray={HOUR} strokeDashoffset={expiresAt ? HOUR - remaining : 0} />
+        <path d="M24 13v11l7 4" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <div>
+        <code>{expiresAt ? new Date(remaining * 1000).toISOString().slice(11, 19) : 'No expiry'}</code>
+        <span>1h default · {MAX_JIT_HOURS}h policy max</span>
+      </div>
+    </div>
+  );
+}
+
+function PolicyDrawer({ mode, onMode, scenario, setScenario, evaluation }: WorkbenchProps & {
+  scenario: Scenario;
+  setScenario: (scenario: Scenario) => void;
+  evaluation: EvaluationResult;
+}) {
+  const { iam, request, cedarText } = scenario;
+  const { tuple } = iam;
+  const editingCedar = mode === 'cedar';
+  const open = editingCedar || mode === 'iam';
 
   function edit(text: string) {
     if (editingCedar) setScenario({ ...scenario, cedarText: text });
@@ -262,19 +266,90 @@ export function LandingWorkbench({ theme }: { theme: Theme }) {
   }
 
   return (
-    <div id="workbench" className="lp-stage" data-testid="lp-workbench">
+    <details className="lp-eng-drawer" open={open} onToggle={(event) => {
+      if (event.currentTarget.open !== open) onMode(open ? 'gate' : 'iam');
+    }}>
+      <summary data-testid="lp-toggle-code">Inspect live AWS IAM JSON, Cedar policy, and 1-hour diff</summary>
+      <div className="lp-editor-grid">
+        <div className="lp-eval-editor">
+          <div className="lp-editor-bar">
+            <div role="tablist" className="lp-seg" aria-label="Policy language" onKeyDown={onTabKey}>
+              <button role="tab" id="lp-iam" aria-controls="lp-document" aria-selected={!editingCedar} tabIndex={editingCedar ? -1 : 0} onClick={() => onMode('iam')}>AWS IAM JSON</button>
+              <button role="tab" id="lp-cedar" aria-controls="lp-document" aria-selected={editingCedar} tabIndex={editingCedar ? 0 : -1} onClick={() => onMode('cedar')}>Cedar policy</button>
+            </div>
+            <code>{editingCedar ? request.action : tuple.action}</code>
+          </div>
+          <div role="tabpanel" id="lp-document" aria-labelledby={editingCedar ? 'lp-cedar' : 'lp-iam'}>
+            <textarea className="lp-code-input" spellCheck={false} aria-label="Live policy document" data-testid="lp-policy-editor"
+              key={scenario.id + editingCedar} value={editingCedar ? cedarText : iam.layers.identity.text} onChange={(e) => edit(e.target.value)} />
+          </div>
+        </div>
+        <div className="lp-remedy">
+          {evaluation.synthesis && (
+            <div className="lp-diff" role="region" aria-label="Synthesized one-hour policy changes">
+              {evaluation.synthesis.diff.map(({ sign, text }, index) => (
+                <code key={index} data-sign={sign}>{sign} {text}</code>
+              ))}
+            </div>
+          )}
+          <dl className="lp-scope">
+            <dt>IAM resource</dt><dd><code>{tuple.resource}</code></dd>
+            <dt>Duration</dt><dd>{tuple.durationHours}h</dd>
+            <dt>Principal</dt><dd>{tuple.principalStatus}</dd>
+            <dt>Approver</dt><dd>{tuple.approverId}</dd>
+            {evaluation.winning && <><dt>Statement</dt><dd><code>{evaluation.winning.sid}</code></dd></>}
+          </dl>
+          <a href="/console?tab=evaluator" onClick={followRoute}>Inspect Terraform and CLI</a>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+export function LandingWorkbench({ mode, onMode }: WorkbenchProps) {
+  const blast = mode === 'blast';
+  const [scenario, setScenario] = useState(() => loadScenario('wildcard'));
+  const [principal, setPrincipal] = useState('ag-02');
+  const [simulate1h, setSimulation] = useState(false);
+  const [hopDepth, setHops] = useState<1 | 2>(2);
+  const identities = useMemo(() => mockApi.identities(DEFAULT_PROFILE), []);
+  // Keep both full paths for the gate, independent of the map's principal and hop depth.
+  const standing = useMemo(() => buildBlastRadius(identities, 'ag-02', { simulate1h: false, hopDepth: 2 }), [identities]);
+  const scoped = useMemo(() => buildBlastRadius(identities, 'ag-02', { simulate1h: true, hopDepth: 2 }), [identities]);
+  const graph = useMemo(() => {
+    if (principal === 'ag-02' && hopDepth === 2) return simulate1h ? scoped : standing;
+    return buildBlastRadius(identities, principal, { simulate1h, hopDepth });
+  }, [identities, principal, simulate1h, hopDepth, standing, scoped]);
+  const { beforeTargets, afterTargets, riskBefore, riskAfter, wildcardRemoved } = graph.simulation;
+
+  const { iam, cedarText, request } = scenario;
+  const evaluation = useMemo(() => evaluateWorkbench(iam), [iam]);
+  const cedar = useMemo(() => evaluateCedar(cedarText, request), [cedarText, request]);
+  const allowed = evaluation.verdict === 'ALLOW' && cedar.verdict === 'ALLOW';
+  const tone = allowed ? 'scoped' : 'locked';
+  const rule = evaluation.guardrails[0] ?? cedar.guardrails[0];
+  const errors = [...evaluation.diagnostics.map((item) => item.message), ...cedar.errors];
+  const fix = evaluation.synthesis;
+  const approver = identities.identities.find((i) => i.principal_type === 'human' && i.email.split('@')[0] === iam.tuple.approverId);
+  const gate = standing.simulation;
+
+  return (
+    <div id="workbench" className="lp-stage" data-testid="lp-workbench" data-gate-state={(blast ? simulate1h : allowed) ? 'scoped' : 'locked'}>
       <div className="lp-stage-bar">
         <div role="tablist" aria-label="Workbench mode" className="lp-seg" onKeyDown={onTabKey}>
-          <button role="tab" id="lp-guardrail" data-testid="lp-mode-guardrail" aria-controls="lp-result" aria-selected={!blast} tabIndex={blast ? -1 : 0} onClick={() => setBlast(false)}>Guardrail evaluator</button>
-          <button role="tab" id="lp-blast" data-testid="lp-mode-blast" aria-controls="lp-result" aria-selected={blast} tabIndex={blast ? 0 : -1} onClick={() => setBlast(true)}>Blast radius scope</button>
+          <button role="tab" id="lp-guardrail" data-testid="lp-mode-guardrail" aria-controls="lp-result" aria-selected={!blast} tabIndex={blast ? -1 : 0} onClick={() => onMode('gate')}>Access gate</button>
+          <button role="tab" id="lp-blast" data-testid="lp-mode-blast" aria-controls="lp-result" aria-selected={blast} tabIndex={blast ? 0 : -1} onClick={() => onMode('blast')}>Blast radius map</button>
         </div>
-        {!blast ? (
-          <label className="lp-inline-field">Scenario
+        {!blast ? <>
+          <label className="lp-inline-field"><span>Scenario</span>
             <select className="lp-select" data-testid="lp-scenario-select" value={scenario.id} onChange={(e) => setScenario(loadScenario(e.target.value))}>
               {scenarios.map((s) => <option value={s.id} key={s.id}>{s.label}</option>)}
             </select>
           </label>
-        ) : <>
+          <code className="lp-pill lp-verdict" data-tone={tone} aria-live="polite">
+            {allowed ? '1H SAFE PASS · ALLOW' : `BLOCKED · ${rule?.rule ?? 'POLICY'}`}
+          </code>
+        </> : <>
           <label className="lp-inline-field">Principal
             <select className="lp-select" data-testid="lp-blast-principal" value={principal} onChange={(e) => setPrincipal(e.target.value)}>
               {principals.map((id) => <option value={id} key={id}>{identities.identities.find((i) => i.id === id)?.display_name}</option>)}
@@ -290,30 +365,53 @@ export function LandingWorkbench({ theme }: { theme: Theme }) {
           </div>
         </>}
       </div>
-      <div role="tabpanel" id="lp-result" aria-labelledby={blast ? 'lp-blast' : 'lp-guardrail'} className={blast ? 'lp-blast-pane' : 'lp-eval-grid'}>
-        {blast && (
+      <div role="tabpanel" id="lp-result" aria-labelledby={blast ? 'lp-blast' : 'lp-guardrail'}>
+        {blast ? <>
           <div className="lp-blast-metrics" aria-live="polite">
             <div>Reachable zones<strong>{simulate1h ? afterTargets : beforeTargets}</strong></div>
             <div>Estimated risk score<strong>{simulate1h ? riskAfter : riskBefore}</strong></div>
             <div>Wildcards removed<strong>{simulate1h ? wildcardRemoved : 0}</strong></div>
           </div>
-        )}
-        <VaultBay {...vault} />
-        {blast ? <BlastDiagram graph={graph} /> : <>
-          <div className="lp-eval-editor">
-            <div className="lp-editor-bar">
-              <div role="tablist" className="lp-seg" aria-label="Policy language" onKeyDown={onTabKey}>
-                <button role="tab" id="lp-iam" aria-controls="lp-document" aria-selected={!editingCedar} tabIndex={editingCedar ? -1 : 0} onClick={() => setEditingCedar(false)}>AWS IAM JSON</button>
-                <button role="tab" id="lp-cedar" aria-controls="lp-document" aria-selected={editingCedar} tabIndex={editingCedar ? 0 : -1} onClick={() => setEditingCedar(true)}>Cedar policy</button>
+          <BlastDiagram graph={graph} />
+        </> : <>
+          <div className="lp-gate-grid">
+            <GateZones standing={standing} scoped={scoped} allowed={allowed} ruleCode={rule?.rule} scenario={scenario} />
+            <div className="lp-decision">
+              <div className="lp-exposure">
+                <div>
+                  <h3>Blast radius exposure</h3>
+                  <p>Risk score {allowed ? gate.riskAfter : gate.riskBefore} / 100 · {allowed ? '0 wildcards' : 'Full company access'}</p>
+                </div>
+                <strong data-tone={tone}>{allowed ? gate.afterTargets : gate.beforeTargets} of {gate.beforeTargets}</strong>
               </div>
-              <code>{editingCedar ? request.action : iam.tuple.action}</code>
-            </div>
-            <div role="tabpanel" id="lp-document" aria-labelledby={editingCedar ? 'lp-cedar' : 'lp-iam'}>
-              <textarea className="lp-code-input" spellCheck={false} aria-label="Live policy document" data-testid="lp-policy-editor"
-                key={scenario.id + editingCedar} value={editingCedar ? cedarText : iam.layers.identity.text} onChange={(e) => edit(e.target.value)} />
+              <div className="lp-review">
+                <h3>Human peer approval</h3>
+                <div className="lp-approver">
+                  <IconHuman size={18} />
+                  <span>{approver ? `${approver.display_name} · ${approver.title}` : iam.tuple.approverId}</span>
+                  <span className="lp-pill" data-tone={tone}>{allowed ? 'APPROVED' : 'BLOCKED'}</span>
+                </div>
+                <div className="lp-dual" aria-live="polite">
+                  <div>AWS IAM engine<strong data-testid="lp-iam-verdict" data-tone={evaluation.verdict === 'ALLOW' ? 'scoped' : 'locked'}>{evaluation.verdict}</strong></div>
+                  <div>Cedar policy engine<strong data-testid="lp-cedar-verdict" data-tone={cedar.verdict === 'ALLOW' ? 'scoped' : 'locked'}>{cedar.verdict}</strong></div>
+                </div>
+                <div className="lp-provenance">
+                  <IconShield />
+                  <span>{rule ? <><code data-tone="locked">{rule.rule}</code> {rule.title}</>
+                    : allowed ? 'All six guardrails pass. Ready for human approval.'
+                    : evaluation.verdict !== 'ALLOW' ? evaluation.headline : cedar.plainSummary}</span>
+                </div>
+                {!!errors.length && <div role="alert" data-tone="locked">{errors.join(' ')}</div>}
+              </div>
+              <div className="lp-grant">
+                <Expiry expiresAt={allowed ? scenario.expiresAt : null} />
+                {fix && !allowed
+                  ? <button type="button" className="lp-btn lp-btn-primary" data-testid="lp-apply-fix" onClick={() => setScenario(applyScope(scenario, fix))}>Apply 1-hour read-only grant</button>
+                  : <button type="button" className="lp-btn" data-testid="lp-reset-wildcard" onClick={() => setScenario(loadScenario('wildcard'))}>Restore *:* wildcard test</button>}
+              </div>
             </div>
           </div>
-          <Verdict iam={evaluation} cedar={cedar} tuple={iam.tuple} apply={(fix) => setScenario(applyScope(scenario, fix))} />
+          <PolicyDrawer mode={mode} onMode={onMode} scenario={scenario} setScenario={setScenario} evaluation={evaluation} />
         </>}
       </div>
     </div>

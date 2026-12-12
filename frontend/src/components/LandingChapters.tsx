@@ -4,7 +4,6 @@ import { DEFAULT_PROFILE, SEED } from '../api/seedData';
 import type { IdentitiesResponse, ReceiptsVerifyResponse } from '../api/types';
 import { buildBitemporalMilestones, evaluateBitemporalSlice } from '../lib/bitemporalReplay';
 import { THEOREMS, proofFor } from '../lib/guardrails';
-import type { Theme } from '../lib/url';
 import { SealGlyph } from './Glyphs';
 import { onTabKey } from './LandingWorkbench';
 
@@ -82,13 +81,66 @@ const manifest = [
   ['verify.html', 'verify.html'],
 ];
 
-function ChainVerifier({ theme, chain, recompute }: { theme: Theme; chain: ReceiptsVerifyResponse; recompute: () => void }) {
-  const [rechecked, setRechecked] = useState(false);
+function ChainVerifier({ chain, requests, recompute }: {
+  chain: ReceiptsVerifyResponse;
+  requests: IdentitiesResponse['jit_requests'];
+  recompute: () => void;
+}) {
+  const [checks, setChecks] = useState(0);
+  const [selectedSeq, setSelectedSeq] = useState(1);
+  const receipts = chain.receipts.filter((r) => r.seq === 1 || r.seq === 2 || r.seq === chain.count);
+  const selected = receipts.find((r) => r.seq === selectedSeq) ?? receipts[0];
   return (
     <div className="lp-chapter-stage lp-chain">
-      <div className="lp-chain-plate" data-plate={theme}>
-        <img loading="lazy" src="/art/audit-chain-light.webp" alt="Six linked hash blocks with a cobalt conduit and emerald seal" width={1600} height={900} />
-        <img loading="lazy" src="/art/audit-chain-dark.webp" alt="" width={1600} height={900} />
+      <div className="lp-chain-svg-stage" role="region" aria-label="Linked SHA-256 audit receipt chain" tabIndex={0}>
+        <svg viewBox="0 0 780 176" className="lp-chain-svg" data-testid="lp-audit-chain-svg"
+          role="group" aria-label="Select a receipt to inspect its SHA-256 link">
+          <defs>
+            <linearGradient id="aegis-chain-grad" gradientUnits="userSpaceOnUse" x1="232" x2="282">
+              <stop stopColor="var(--cobalt-stroke)" />
+              <stop offset="1" stopColor="var(--emerald)" />
+            </linearGradient>
+            <linearGradient id="aegis-chain-head" href="#aegis-chain-grad" x1="498" x2="548" />
+          </defs>
+          <g strokeWidth="4" aria-hidden="true">
+            <line x1="232" x2="282" y1="88" y2="88" stroke="url(#aegis-chain-grad)" />
+            <line x1="498" x2="548" y1="88" y2="88" stroke="url(#aegis-chain-head)" />
+            {checks > 0 && <path key={checks} className="lp-chain-sweep" d="M232 88h50 M498 88h50" />}
+          </g>
+          {receipts.map((r, index) => {
+            const x = 16 + index * 266;
+            const active = selected.seq === r.seq;
+            const request = requests.find((item) => item.id === r.subject_id);
+            const title = r.seq === chain.count ? (chain.valid ? 'Head sealed' : 'Head invalid')
+              : request?.policy_decision === 'BLOCKED_WILDCARD' ? 'Wildcard blocked' : r.event_type;
+            return (
+              <g key={r.seq} role="button" tabIndex={0} aria-pressed={active} onClick={() => setSelectedSeq(r.seq)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setSelectedSeq(r.seq);
+                  }
+                }}>
+                <rect x={x} y="26" width="216" height="124" rx="10" fill="var(--surface)"
+                  stroke={!chain.valid ? 'var(--crimson-line)' : active ? 'var(--accent)' : 'var(--emerald-line)'}
+                  strokeWidth={active ? 2 : 1.5} />
+                <text x={x + 16} y="54" fill={active ? 'var(--accent)' : 'var(--ink)'} fontWeight="600">#{r.seq} · {title}</text>
+                <text x={x + 16} y="80" fill="var(--ink)">{request?.requester_name ?? r.actor}</text>
+                <text x={x + 16} y="101" fill="var(--muted)">{r.subject_id}</text>
+                <text x={x + 16} y="130" className="mono" fill={chain.valid ? 'var(--emerald-ink)' : 'var(--ink)'}>
+                  {r.receipt_hash.slice(0, 8)}...{r.receipt_hash.slice(-4)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="lp-receipt-detail" aria-live="polite" aria-atomic="true">
+        <code>#{selected.seq} · {selected.event_type} · {selected.subject_id}</code>
+        <dl>
+          <dt>prev_hash</dt><dd><code>{selected.prev_hash}</code></dd>
+          <dt>receipt_hash</dt><dd><code>{selected.receipt_hash}</code></dd>
+        </dl>
       </div>
       <div className="lp-chain-controls">
         <div aria-live="polite">
@@ -96,19 +148,12 @@ function ChainVerifier({ theme, chain, recompute }: { theme: Theme; chain: Recei
             <SealGlyph ok={chain.valid} />{chain.valid ? 'VERIFIED' : 'BROKEN'}
           </strong>
           <div>{chain.count} chained receipts from {chain.genesis_hash.length}-zero genesis</div>
-          {rechecked && <span>Recomputed at <time>{chain.verified_at.slice(11, 19)} UTC</time></span>}
+          {checks > 0 && <span>Recomputed at <time dateTime={chain.verified_at}>{chain.verified_at.slice(11, 19)} UTC</time></span>}
         </div>
         <button className="lp-btn" type="button" data-testid="lp-reverify-chain" onClick={() => {
           recompute();
-          setRechecked(true);
+          setChecks((count) => count + 1);
         }}>Recompute chain</button>
-      </div>
-      <div className="lp-receipts">
-        {chain.receipts.filter((r) => r.seq === 1 || r.seq === 6 || r.seq === chain.count).map((r) => (
-          <div key={r.seq}>
-            <code>#{r.seq}</code><code>{r.event_type}</code><code>{r.subject_id}</code><code>{r.receipt_hash.slice(0, 16)}</code>
-          </div>
-        ))}
       </div>
       <div className="lp-manifest">
         <strong>Evidence label</strong><strong>Location in signed ZIP</strong>
@@ -118,7 +163,7 @@ function ChainVerifier({ theme, chain, recompute }: { theme: Theme; chain: Recei
   );
 }
 
-export function LandingChapters({ theme }: { theme: Theme }) {
+export function LandingChapters() {
   const identities = useMemo(() => mockApi.identities(DEFAULT_PROFILE), []);
   const [chain, setChain] = useState(() => mockApi.verifyReceipts());
   return (
@@ -138,12 +183,12 @@ export function LandingChapters({ theme }: { theme: Theme }) {
           </div>
           <Replay identities={identities} chain={chain} />
         </article>
-        <article className="lp-chapter">
+        <article id="audit-chain" className="lp-chapter">
           <div className="lp-chapter-copy">
             <h2>Export signed OSCAL bundles that verify offline.</h2>
             <p>Every approval, refusal, and policy change chains into a SHA-256 hash ledger starting from sixty-four zeroes. Export a signed ZIP containing an OSCAL assessment and standalone verify.html that any auditor can validate offline.</p>
           </div>
-          <ChainVerifier theme={theme} chain={chain} recompute={() => setChain(mockApi.verifyReceipts())} />
+          <ChainVerifier requests={identities.jit_requests} chain={chain} recompute={() => setChain(mockApi.verifyReceipts())} />
         </article>
       </div>
     </section>

@@ -6,10 +6,10 @@
     if (t !== 'light' && t !== 'dark') {
       var raw = window.localStorage.getItem('aegisjit:v1:state');
       var saved = raw ? JSON.parse(raw) : null;
-      t = saved && saved.v === 1 && (saved.theme === 'dark' || saved.theme === 'light') ? saved.theme : 'light';
+      t = saved && saved.v === 1 && (saved.theme === 'dark' || saved.theme === 'light') ? saved.theme : 'dark';
     }
     document.documentElement.setAttribute('data-theme', t);
   } catch (e) {
-    document.documentElement.setAttribute('data-theme', 'light');
+    document.documentElement.setAttribute('data-theme', 'dark');
   }
 })();

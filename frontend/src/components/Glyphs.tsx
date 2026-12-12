@@ -24,14 +24,11 @@ function Svg({ size = 16, className, children, ...rest }: GlyphProps & { childre
   );
 }
 
-/** Brand mark: a shield whose core is a vault key, filled in Vault Cobalt. */
 export function VaultEmblem({ size = 30 }: { size?: number }) {
   return (
     <svg className="emblem" width={size} height={size} viewBox="0 0 30 30" aria-hidden="true" focusable="false">
-      <rect x="0.5" y="0.5" width="29" height="29" rx="8" fill="var(--accent)" />
-      <path d="M15 5.5l7.5 2.8v5.6c0 4.9-3.2 8.6-7.5 10.1-4.3-1.5-7.5-5.2-7.5-10.1V8.3Z" fill="none" stroke="var(--on-accent)" strokeWidth="1.7" strokeLinejoin="round" />
-      <circle cx="15" cy="12.6" r="2.6" fill="none" stroke="var(--on-accent)" strokeWidth="1.7" />
-      <path d="M15 15.2v4.6M15 17.6h2" stroke="var(--on-accent)" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M15 1 27 5.5V13c0 7.6-4.9 13.1-12 16C7.9 26.1 3 20.6 3 13V5.5Z" fill="var(--cobalt-stroke)" />
+      <path d="m9.5 14.5 3.8 3.8 7.6-8" fill="none" stroke="var(--on-accent)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -166,6 +163,18 @@ export const IconAgent = (p: GlyphProps) => (
   <Svg {...p}>
     <rect x="2.8" y="4.8" width="10.4" height="8.4" rx="2.2" />
     <path d="M8 2.2v2.6M6 8.6v.8M10 8.6v.8M1.2 8.4v1.6M14.8 8.4v1.6" />
+  </Svg>
+);
+
+export const IconCloud = (p: GlyphProps) => (
+  <Svg {...p}>
+    <path d="M4 12.5a3 3 0 0 1-.6-5.94A4.6 4.6 0 0 1 12.48 7 2.76 2.76 0 0 1 12 12.5Z" />
+  </Svg>
+);
+
+export const IconPlay = (p: GlyphProps) => (
+  <Svg {...p}>
+    <path d="M4 2.5 13 8l-9 5.5Z" fill="currentColor" strokeWidth="1" />
   </Svg>
 );
 
