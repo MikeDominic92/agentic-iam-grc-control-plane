@@ -42,15 +42,17 @@ function Diagram({ graph }: { graph: Graph }) {
           const tone = n.kind === 'grant' && n.wildcard ? 'danger' : n.kind === 'grant' && n.simulated ? 'scoped'
             : n.kind === 'target' && n.pair ? (n.pair.conflict === 'partial' ? 'pair' : 'danger') : '';
           const short = (text: string) => text.length > 22 ? text.slice(0, 12) + '…' + text.slice(-8) : text;
-          return <g key={n.id} role="button" aria-label={n.label} tabIndex={0}
+          const label = short(n.label);
+          const subtitle = compact ? '' : ` ${short(n.subtitle)}`;
+          return <g key={n.id} role="button" aria-label={label + subtitle} tabIndex={0}
             aria-pressed={n.id === active.id} className={tone} onClick={() => setSelected(n.id)}
             onKeyDown={e => {
               if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(n.id); }
             }}>
-            <title>{n.label} · {n.detail}</title>
+            <title>{n.label} · {n.subtitle} · {n.detail}</title>
             <rect x={x - 96} y={y - (compact ? 14 : 24)} width="192" height={compact ? 28 : 48} rx="5" />
-            <text x={x} y={y + (compact ? 4 : -4)}>{short(n.label)}</text>
-            {!compact && <text x={x} y={y + 14} className="sub">{short(n.subtitle)}</text>}
+            <text x={x} y={y + (compact ? 4 : -4)}>{label}</text>
+            {!compact && <text x={x} y={y + 14} className="sub">{subtitle}</text>}
           </g>;
         })}
       </svg>

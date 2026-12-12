@@ -3,7 +3,8 @@ import type { MouseEvent } from 'react';
 export function consoleRoute(): boolean {
   const { pathname, search } = window.location;
   const params = new URLSearchParams(search);
-  return pathname === '/console' || (pathname === '/' && ['profile', 'tab', 'folder'].some((key) => params.has(key)));
+  return pathname.replace(/\/+$/, '') === '/console'
+    || (pathname === '/' && ['profile', 'tab', 'folder'].some((key) => params.has(key)));
 }
 
 export function navigate(path: string) {

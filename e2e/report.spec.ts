@@ -11,9 +11,14 @@ test('merge qa-phase3/qa-report.json', async () => {
     parts[f.replace(/\.json$/, '')] = JSON.parse(readFileSync(resolve(PARTS_DIR, f), 'utf8'));
   }
   const craft = Object.entries(parts).filter(([k]) => k.startsWith('craft-'));
+  const landing = parts['gate-landing'];
+  expect(landing, 'missing landing and MCP checks').toBeDefined();
   const views = craft.flatMap(([, c]) => Object.values(c.views as Record<string, any>));
   const metrics = {
     craft_frames: craft.length,
+    mcp_app_frames: landing.mcp_app_frames,
+    mcp_app_axe_violations: landing.mcp_app_axe_violations,
+    mcp_app_overflow_views: landing.mcp_app_overflow_views,
     console_errors: craft.reduce((n, [, c]) => n + c.console_errors.length + c.page_errors.length, 0),
     axe_violations: craft.reduce((n, [, c]) => n + c.axe_violations.length, 0),
     horizontal_overflow_views: views.filter((v) => v.horizontal_overflow_px > 0).length,
@@ -28,6 +33,7 @@ test('merge qa-phase3/qa-report.json', async () => {
   const totals = {
     ...metrics,
     floor_blockers: metrics.console_errors + metrics.axe_violations + metrics.horizontal_overflow_views
+      + metrics.mcp_app_axe_violations + metrics.mcp_app_overflow_views
       + metrics.small_touch_targets + metrics.clipped_command_bar_controls + metrics.inter_font_families
       + metrics.glass_on_content_nodes + metrics.external_requests + metrics.http_errors
       + (metrics.fonts_loaded_everywhere ? 0 : 1),
@@ -41,7 +47,7 @@ test('merge qa-phase3/qa-report.json', async () => {
     persistence_reset_import: parts['gate-persistence']?.pass === true,
     zero_egress: parts['gate-egress']?.pass === true,
     phase5_features: parts['gate-phase5']?.pass === true,
-    landing_and_mcp: parts['gate-landing']?.pass === true,
+    landing_and_mcp: landing.pass === true,
   };
   const screenshots = [
     '320x728-light.png', '320x728-dark.png',
@@ -59,7 +65,7 @@ test('merge qa-phase3/qa-report.json', async () => {
     '1440x900-light-landing.png', '1440x900-dark-landing.png',
     '1440x900-light-landing-chapters.png', '1440x900-dark-landing-chapters.png',
     '1920x1080-light-landing.png',
-    'mcp-app-light.png', 'mcp-app-dark.png',
+    'mcp-app-light.png', 'mcp-app-dark.png', 'mcp-app-inline.png',
   ].map((f) => {
     const path = resolve(QA_DIR, f);
     return { file: `qa-phase3/${f}`, bytes: existsSync(path) ? statSync(path).size : 0 };
@@ -67,6 +73,10 @@ test('merge qa-phase3/qa-report.json', async () => {
   const report = { generated_at: new Date().toISOString(), seed: 20261207, totals, gates, screenshots, parts };
   writeFileSync(resolve(QA_DIR, 'qa-report.json'), `${JSON.stringify(report, null, 2)}\n`);
   expect(totals.craft_frames).toBe(18);
+  expect(totals.mcp_app_frames).toBe(18);
+  expect(totals.mcp_app_axe_violations).toBe(0);
+  expect(totals.mcp_app_overflow_views).toBe(0);
+  expect(landing.mcp_app_surfaces).toEqual(['inline', 'aux_pane', 'global']);
   for (const [frame, part] of craft) expect(part.views.landing, frame).toBeDefined();
   expect(views).toHaveLength(18 * 8);
   expect(totals.console_errors).toBe(0);
@@ -80,6 +90,6 @@ test('merge qa-phase3/qa-report.json', async () => {
   expect(totals.http_errors).toBe(0);
   expect(totals.floor_blockers).toBe(0);
   expect(Object.values(gates).every(Boolean), JSON.stringify(gates)).toBe(true);
-  expect(screenshots).toHaveLength(26);
+  expect(screenshots).toHaveLength(27);
   for (const shot of screenshots) expect(shot.bytes, shot.file).toBeGreaterThan(10_000);
 });

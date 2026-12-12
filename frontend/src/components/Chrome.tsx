@@ -47,12 +47,13 @@ export function RailContent({ view, onView, profiles, profileId, onProfile, rece
   return (
     <div className="rail-inner">
       <div className="rail-head">
-        <a href="/" className="rail-home" onClick={followRoute} data-testid={`${idPrefix}-home-btn`} aria-label="AegisJIT home">
+        <a href="/" className="rail-home" onClick={followRoute} data-testid={`${idPrefix}-home-btn`} aria-label={collapsed ? 'AegisJIT home' : undefined}>
           <VaultEmblem />
           <span className="rail-brand">
             <span className="rail-title">AegisJIT</span>
             <span className="rail-tagline">IAM control plane</span>
           </span>
+          <span className="sr-only"> home</span>
         </a>
         {onToggleCollapse && (
           <button

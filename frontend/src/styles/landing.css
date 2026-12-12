@@ -274,7 +274,7 @@
 .lp-scope { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; }
 .lp-scope dd { margin: 0; }
 .lp-diff { display: grid; overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; }
-.lp-diff code { padding: 2px 10px; white-space: pre; }
+.lp-diff code { padding: 2px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lp-diff [data-sign='-'] { color: var(--crimson-ink); background: var(--crimson-wash); }
 .lp-diff [data-sign='+'] { color: var(--emerald-ink); background: var(--emerald-wash); }
 .lp-actions { margin-top: auto; gap: 4px 10px; }
@@ -335,7 +335,7 @@
 .lp-chapter {
   display: grid;
   grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
-  align-items: center;
+  align-items: start;
   gap: clamp(32px, 5vw, 80px);
 }
 .lp-chapter + .lp-chapter {

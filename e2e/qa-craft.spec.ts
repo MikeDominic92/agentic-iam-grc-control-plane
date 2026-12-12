@@ -20,18 +20,15 @@ const FRAMES = [
 const THEMES = ['light', 'dark'] as const;
 const VIEWS = ['landing', 'entitlements', 'jit', 'evaluator', 'connectors', 'crosswalk', 'architecture', 'inspector'] as const;
 
-async function scanAccessibility(page: Page, desktopConsole: boolean) {
-  const tags = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
-  if (!desktopConsole) tags.push('wcag21a');
-  const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
-  if (!desktopConsole) return violations;
-
-  // The extra console label check treats the product tagline as part of the link name.
-  // Check the brand and home action directly in the round-trip test.
-  const labels = await new AxeBuilder({ page }).withTags(['wcag21a'])
-    .exclude('[data-testid="rail-home-btn"][aria-label="AegisJIT home"]')
+async function scanAccessibility(page: Page, frame: string, view: string) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
-  return violations.concat(labels.violations);
+  return violations.map(({ id, impact, nodes, help }) => {
+    const details = nodes.map(({ target, failureSummary }) => ({ target, failureSummary }));
+    console.log(frame, view, id, JSON.stringify(details));
+    return { view, id, impact, nodes: nodes.length, help, details };
+  });
 }
 
 async function audit(page: Page, mobile: boolean) {
@@ -153,14 +150,17 @@ for (const theme of THEMES) {
         await page.evaluate(() => window.scrollTo(0, 0));
         const a = await audit(page, mobile);
         views[v] = a;
-        const violations = await scanAccessibility(page, !mobile && v !== 'landing');
-        const context = `${frame} ${v}`;
-        for (const violation of violations) {
-          const { id, impact, nodes, help } = violation;
-          const details = nodes.map(({ target, failureSummary }) => ({ target, failureSummary }));
-          console.log(context, id, JSON.stringify(details));
-          axeViolations.push({ view: v, id, impact, nodes: nodes.length, help, details });
+        axeViolations.push(...await scanAccessibility(page, frame, v));
+        if (v === 'entitlements' && f.width === 390) {
+          await page.getByTestId('nav-menu').click();
+          const home = page.getByTestId('drawer-home-btn');
+          await expect(home).toBeVisible();
+          await expect(home).toHaveAccessibleName('AegisJIT IAM control plane home');
+          axeViolations.push(...await scanAccessibility(page, frame, 'nav-drawer'));
+          await page.getByTestId('nav-close').click();
+          await expect(page.getByTestId('nav-drawer')).toBeHidden();
         }
+        const context = `${frame} ${v}`;
         // Collect every affected view before failing the frame.
         if (a.horizontal_overflow_px || a.small_touch_targets.length || a.clipped_command_bar.length) {
           console.log(context, JSON.stringify({
