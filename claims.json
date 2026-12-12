@@ -1,6 +1,6 @@
 {
   "claims": {
-    "brier_skill_score": "0.9683",
+    "brier_skill_score": "0.9796",
     "connector_diagnosis_accuracy": "100.00%",
     "crosswalk_exact_match": "100.00%",
     "eval_pass": "60/60",

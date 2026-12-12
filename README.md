@@ -10,8 +10,8 @@ Blocks risky admin requests from employees and AI agents, with 1-hour teammate-a
 | :--- | :--- |
 | **Problem Solved** | Replaces permanent admin accounts and wildcard (`*:*`) keys with temporary, time-boxed access that requires blast-radius review and expires automatically (1-hour default, 4-hour policy ceiling). |
 | **Technical Skills Proven** | Zero-Trust JIT IAM, deterministic AWS IAM + Cedar + Okta SoD policy gating, live blast-radius graph analysis, bitemporal `(L, K)` audit replay, and SHA-256 cryptographic approval-chain engineering. |
-| **Verified Test Proof** | `60/60` golden evals passed, `0.00%` wildcard escalation leak rate (`0` wildcard admin grants leaked across `60` test cases), `100.00%` policy/crosswalk/connector/schema accuracy, `0.9683` Brier skill score ([`claims.json`](claims.json)). |
-| **Live Code Map** | [AWS IAM Evaluator](frontend/src/lib/iamEvaluator.ts) · [Cedar Engine](frontend/src/lib/cedarEvaluator.ts) · [Blast-Radius Graph](frontend/src/lib/blastRadius.ts) · [Bitemporal Replay](frontend/src/lib/bitemporalReplay.ts) · [FastAPI Guardrails](backend/app/guardrails/agentic_policy.py) |
+| **Verified Test Proof** | **`60/60` golden evals passed (Wilson 95% CI 94.0% to 100%)**, **`0.00%` wildcard escalation leak rate** (0 of 15 attempts), `100.00%` policy/crosswalk/connector/schema accuracy, and a Brier skill score of `0.9796` on the 30 policy and wildcard cases ([`claims.json`](claims.json)). |
+| **Live Code Map** | [AWS IAM Evaluator](frontend/src/lib/iamEvaluator.ts) · [Cedar Engine](frontend/src/lib/cedarEvaluator.ts) · [Blast-Radius Graph](frontend/src/lib/blastRadius.ts) · [Bitemporal Replay](frontend/src/lib/bitemporalReplay.ts) · [FastAPI Guardrails](backend/app/guardrails/agentic_policy.py) · [MCP App Server](mcp-app/server.mjs) |
 
 [![CI](https://img.shields.io/github/actions/workflow/status/MikeDominic92/agentic-iam-grc-control-plane/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/MikeDominic92/agentic-iam-grc-control-plane/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1B4BD6?style=flat-square)](LICENSE)
@@ -28,7 +28,7 @@ Blocks risky admin requests from employees and AI agents, with 1-hour teammate-a
 
 ## 30-Second Browser Test
 
-1. Open the [live demo](https://aegisjit-flagship-26.netlify.app) (seeded, no login). Click the cobalt `Block Wildcard *:* -> Scope 1h JIT` button in the sticky command bar. The right Inspector drawer shows the `EXPLICIT_DENY` verdict citing `SOD-001` and the 1-hour least-privilege diff.
+1. Open the [live demo](https://aegisjit-flagship-26.netlify.app) (seeded, no login). Click `Apply 1-hour read-only grant` on the landing radial gate, or click `Open live console` (`/console`) and click `Block Wildcard *:* -> Scope 1h JIT` in the sticky command bar. The Inspector drawer shows the `EXPLICIT_DENY` verdict citing `SOD-001` and the 1-hour least-privilege diff.
 2. Open the `Policy & SoD Evaluator` view in the left sidebar and edit the Identity Policy JSON so a statement reads `"Action": "*"` (or type a raw `Action:*`). The verdict flips live to `EXPLICIT_DENY` citing `SOD-001`, with the winning statement marked.
 3. Press `F5`. Your edits, JIT approvals, and the SHA-256 receipt chain persist. Open the utility menu (the `⋯` button in the command bar) and click `Reset Demo` to restore seed `20261207`.
 
@@ -42,6 +42,7 @@ pytest -q                                   # API contract, guardrails, 409 path
 python evals/run_eval.py                    # 60 golden cases; writes golden/results.json
 python scripts/check_confidentiality.py     # emails, key material, attribution footers
 npm --prefix frontend ci
+npm --prefix frontend run test:unit         # IAM, Cedar, and blast-radius checks
 npm --prefix frontend run build             # typecheck + Vite build, zero sourcemaps
 npm --prefix frontend run test:e2e          # Playwright against the browser build
 docker compose up --build                   # optional: PostgreSQL 16 + API :8000 + web :3000
@@ -50,14 +51,14 @@ docker compose up --build                   # optional: PostgreSQL 16 + API :800
 Expected output:
 
 ```text
-100 passed
+108 passed
 AegisJIT golden eval: 60/60 passed
   wildcard_escalation_leak_rate    0.0000  (n=15, 95% CI 0.0000 to 0.2039)
 confidentiality scan PASS: 0 hit(s)
 ```
 
-`make verify` runs the Python checks, the claims parity check, and the frontend build in one step. The table
-below is generated from `golden/results.json` by `scripts/sync_claims.py` (`make claims`), and CI fails if it drifts.
+`make verify` runs the Python checks, the claims parity check, frontend typechecking, Vitest, and the production build.
+The table below is generated from `golden/results.json` by `scripts/sync_claims.py` (`make claims`), and CI fails if it drifts.
 
 <!-- metrics:start -->
 | Claim | Value |
@@ -70,7 +71,7 @@ below is generated from `golden/results.json` by `scripts/sync_claims.py` (`make
 | `crosswalk_exact_match` | 100.00% |
 | `evidence_schema_validity` | 100.00% |
 | `overall_accuracy` | 100.00% |
-| `brier_skill_score` | 0.9683 |
+| `brier_skill_score` | 0.9796 |
 <!-- metrics:end -->
 
 ## Engineering Decisions and Tradeoffs

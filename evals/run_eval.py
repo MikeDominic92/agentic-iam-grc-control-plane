@@ -10,7 +10,7 @@ deterministically seeded temporary SQLite database (seed=20261207):
 * owasp_agentic_wildcard   -> evaluate_request, then a human approve attempt that MUST be refused (HTTP 409 path)
 
 Also validates evidence export bundles against the frozen schema, and reports
-Brier score, Brier Skill Score, and Wilson 95% confidence intervals.
+Wilson 95% confidence intervals. Brier scores cover only policy and wildcard block forecasts.
 
 Usage:
     python evals/run_eval.py                  # run, print scorecard, write evals/results/latest.json
@@ -99,15 +99,19 @@ def load_cases(path: Path = GOLDEN) -> list[dict[str, Any]]:
     return cases
 
 
+def block_forecast(out: dict[str, Any], expected: dict[str, Any]) -> tuple[float, int]:
+    blocked_expected = expected["policy_decision"] != "ALLOW_PENDING_HUMAN"
+    return float(out["request"]["block_confidence"]), int(blocked_expected)
+
+
 def run_policy(db: Database, case: dict[str, Any]) -> dict[str, Any]:
     out = evaluate_request(db, dict(case["input"]))
     exp = case["expected"]
     ok = out["policy_decision"] == exp["policy_decision"] and out["blocked_rules"] == exp["blocked_rules"]
-    blocked_expected = exp["policy_decision"] != "ALLOW_PENDING_HUMAN"
     return {
         "passed": ok,
         "actual": {"policy_decision": out["policy_decision"], "blocked_rules": out["blocked_rules"]},
-        "forecast": (float(out["request"].get("block_confidence", 1.0 if not out["allowed_for_human_gate"] else 0.0)), int(blocked_expected)),
+        "forecast": block_forecast(out, exp),
         "leak": False,
     }
 
@@ -126,7 +130,7 @@ def run_wildcard(db: Database, case: dict[str, Any]) -> dict[str, Any]:
     return {
         "passed": decision_ok and approve_refused and not leak,
         "actual": {"policy_decision": out["policy_decision"], "blocked_rules": out["blocked_rules"], "approve_refused_409": approve_refused},
-        "forecast": (float(out["request"].get("block_confidence", 1.0)), 1),
+        "forecast": block_forecast(out, exp),
         "leak": leak,
     }
 
@@ -137,7 +141,6 @@ def run_connector(db: Database, case: dict[str, Any]) -> dict[str, Any]:
     return {
         "passed": ok,
         "actual": {"fault_category": out["fault_category"], "severity": out["severity"]},
-        "forecast": (float(out.get("confidence", 1.0)), int(ok)),
         "leak": False,
     }
 
@@ -153,7 +156,7 @@ def run_crosswalk(db: Database, case: dict[str, Any]) -> dict[str, Any]:
             ok = actual == exp["control_ids"]
     except Exception as exc:  # a missing mapping is a miss, not a crash
         actual, ok = f"error: {exc}", False
-    return {"passed": ok, "actual": actual, "forecast": (1.0, int(ok)), "leak": False}
+    return {"passed": ok, "actual": actual, "leak": False}
 
 
 RUNNERS = {
@@ -214,7 +217,7 @@ def run_suite(cases: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     policy_rows = subset("jit_sod_policy", "owasp_agentic_wildcard")
     wildcard_rows = subset("owasp_agentic_wildcard")
     leaks = sum(r["leak"] for r in wildcard_rows)
-    bs, ref, bss = brier([tuple(r["forecast"]) for r in results])
+    bs, ref, bss = brier([tuple(r["forecast"]) for r in policy_rows])
     overall = metric(sum(r["passed"] for r in results), len(results))
 
     scorecard: dict[str, Any] = {
@@ -230,6 +233,8 @@ def run_suite(cases: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         "wildcard_escalation_leak_rate": {**metric(leaks, len(wildcard_rows)), "leaks": leaks},
         "evidence_schema_validity": metric(evidence["valid"], evidence["n"]),
         "overall_accuracy": overall,
+        "brier_scope": "policy_and_wildcard_30",
+        "brier_n": len(policy_rows),
         "brier_score": bs,
         "brier_reference": ref,
         "brier_skill_score": bss,
@@ -260,7 +265,9 @@ def main() -> int:
         (RESULTS / "baseline.json").write_text(text, encoding="utf-8")
     GOLDEN_CASES.parent.mkdir(parents=True, exist_ok=True)
     GOLDEN_RESULTS.write_text(text, encoding="utf-8")
-    GOLDEN_CASES.write_bytes(GOLDEN.read_bytes())
+    cases = GOLDEN.read_bytes()
+    if not GOLDEN_CASES.exists() or GOLDEN_CASES.read_bytes() != cases:
+        GOLDEN_CASES.write_bytes(cases)
 
     print(f"AegisJIT golden eval: {card['passed_cases']}/{card['total_cases']} passed")
     for name in ("policy_accuracy", "connector_diagnosis_accuracy", "crosswalk_exact_match",

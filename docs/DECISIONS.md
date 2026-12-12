@@ -11,8 +11,8 @@ evals; the browser engine in `frontend/src/lib/` mirrors them for the static dem
 Rejected. A reviewer opening the static demo has no server to call, so a backend-only evaluator would reduce
 the Policy and SoD Evaluator folder to canned screenshots. The evaluator runs in the browser and reevaluates on
 every keystroke (`onInput`, not `onChange`), so editing an Identity Policy to `"Action": "*"` flips the verdict
-immediately. Cost: two implementations of the same rules. Mitigation: the backend owns the 60 golden cases, and
-the browser build is held to the same SOD-001 to SOD-006 outcomes by the Playwright suite.
+immediately. The backend runs the 60 golden cases. Vitest checks the browser evaluators and SOD-001 to
+SOD-006 directly, and Playwright exercises the browser interface.
 
 ### 2. A third-party AWS policy simulator API
 
@@ -49,16 +49,16 @@ an explicit input, so each call site states which rule it applies.
 
 ### 2. Unsupported condition operators
 
-The evaluator supports `StringEquals`, `StringLike`, `ArnLike`, `Bool`, `NumericLessThan`, and `IpAddress`.
+The evaluator supports `StringEquals`, `StringNotEquals`, `StringLike`, `ArnLike`, `Bool`, `NumericLessThan`,
+`NumericLessThanEquals`, and `IpAddress`.
 Set operators (`ForAnyValue:`, `ForAllValues:`) and `...IfExists` variants are not implemented. A statement
 that uses one returns `INDETERMINATE` with the operator named in the trace, rather than silently treating the
 condition as true (a leak) or false (an unexplained deny).
 
 ### 3. Malformed JSON with a wildcard inside
 
-A half-edited policy such as `{"Effect": "Allow", Action:*` is not valid JSON, so a naive parser returns an
-error and the verdict panel goes blank, which reads as "no finding". The evaluator scans the raw text for
-wildcard action tokens before parsing. If the document fails to parse and contains `Action:*` or
+A half-edited policy such as `{"Effect": "Allow", Action:*` is invalid JSON. If an identity, resource, or
+session policy fails to parse, the evaluator scans its raw text for wildcard action tokens. If it finds `Action:*` or
 `"Action": "*"`, the verdict fails closed to `EXPLICIT_DENY` citing SOD-001, and a `role="alert"` diagnostic
 reports the parse position.
 
@@ -75,8 +75,9 @@ first, deletes the database (bounded by a 3 second guard), and then posts a mess
 Two exports of the same state must produce the same bytes, or the signature cannot be compared across machines.
 Every ZIP entry is stored with the fixed timestamp 2026-12-07 00:00:00. ZIP records local wall-clock time and
 fflate reads the `Date` with local getters, so the writer shifts `Date.UTC(2026, 11, 7)` by the runtime timezone
-offset and every machine writes the same field bytes. `manifest.json` is `manifest.json` is RFC 8785 (JCS) canonical JSON (sorted keys, no insignificant whitespace, ECMAScript number
-formatting). Combined with Ed25519 (decision 3), identical inputs yield an identical archive.
+offset and every machine writes the same field bytes. `manifest.json` is RFC 8785 (JCS) canonical JSON (sorted keys,
+no insignificant whitespace, ECMAScript number formatting). Combined with Ed25519 (decision 3), identical
+inputs yield an identical archive.
 
 ## Build and deploy choices
 
@@ -86,11 +87,11 @@ Production builds set `build.sourcemap: false`. Sourcemaps would publish the ori
 included, from the demo host. CI fails if any `*.map` file exists in `frontend/dist`, and
 `scripts/slop_gate.py` repeats the check locally.
 
-### `connect-src 'self'` in the CSP
+### Netlify content security policy
 
-The demo claims it makes no network calls. `netlify.toml` enforces that with `connect-src 'self'`, so any
-accidental `fetch` to a backend URL or third-party host is blocked by the browser and surfaces as a console
-error that the Playwright suite fails on. Fonts are self-hosted through `@fontsource-variable` packages, so
+The browser evaluators run as bundled JavaScript. Netlify sets `script-src 'self'` because the demo
+needs no runtime code compilation. The `connect-src 'self'` directive blocks cross-origin fetches and
+allows same-origin requests. Fonts are self-hosted through `@fontsource-variable` packages, so
 `font-src 'self'` holds as well.
 
 ### No COOP or COEP headers

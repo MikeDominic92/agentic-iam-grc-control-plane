@@ -1,6 +1,6 @@
 # Architecture
 
-AegisJIT has two runtimes that enforce the same rules. The browser engine powers the static demo with no server.
+The browser engine runs the static demo locally and applies the six AegisJIT guardrails.
 The FastAPI backend is the reference implementation that the golden evals and the API tests run against.
 
 <picture>
@@ -38,20 +38,41 @@ The **Audit Receipts** seal at the bottom of the rail recomputes the SHA-256 cha
 Inspector drawer with the least-privilege diff (`- *:*` against the scoped replacement), the winning
 statement path (`Policy -> Sid -> matched pattern`), and copyable JSON, AWS CLI, and Terraform blocks.
 
-### Policy evaluation order
+### Evaluator Scope & Subset Qualifications
 
-1. Any explicit `Deny` in any layer returns `EXPLICIT_DENY`.
-2. Resource control policy must allow.
-3. Service control policy must allow.
-4. A same-account resource policy allow is unioned in.
-5. The identity policy must allow, otherwise `IMPLICIT_DENY`.
-6. The permissions boundary intersects the identity allow.
-7. The session policy intersects the result.
-8. `ALLOW`.
+The static demo implements two deterministic TypeScript subsets. It runs neither the full AWS IAM policy
+engine nor the full Cedar runtime.
 
-`Action` and `NotAction` match case-insensitively, `Resource` and `NotResource` case-sensitively. Unsupported
-condition operators return `INDETERMINATE`. Wildcard tokens in a document that fails to parse fail closed to
-`EXPLICIT_DENY` (SOD-001). See [DECISIONS.md](DECISIONS.md) for the reasoning.
+**AWS IAM.** [iamEvaluator.ts](../frontend/src/lib/iamEvaluator.ts) evaluates six policy layers
+(`identity`, `boundary`, `scp`, `rcp`, `resource`, `session`). It matches `Action` and `NotAction` globs
+case-insensitively and `Resource` and `NotResource` globs case-sensitively. Only `Version: 2012-10-17`
+expands variables such as `${aws:username}`. The older `2008-10-17` version treats them literally.
+
+Supported condition operators are `Bool`, `StringEquals`, `StringNotEquals`, `StringLike`, `ArnLike`,
+`NumericLessThan`, `NumericLessThanEquals`, and `IpAddress` (IPv4). An unsupported operator such as
+`ForAnyValue:*` or `*IfExists` makes the affected match indeterminate. When the decision depends on
+that condition, the evaluator reports `INDETERMINATE` and names the operator. If malformed JSON in an
+enabled identity, resource, or session policy contains a recognized raw wildcard such as `Action:*` or
+`*:*`, guardrail `SOD-001` fails closed with `EXPLICIT_DENY`.
+
+**Cedar.** [cedarEvaluator.ts](../frontend/src/lib/cedarEvaluator.ts) evaluates `permit` and `forbid`
+statements against structured `(principal, action, resource, context)` tuples. It supports direct ID
+comparisons, list membership, and `when` and `unless` conditions. A matching permit is required.
+A matching forbid, evaluation error, or guardrail violation denies the request. The guardrails check
+that a supplied duration is positive and at most four hours and enforce separation of duties by
+rejecting self-approval and conflicting permissions. Full Cedar entity-hierarchy schemas and partial
+evaluation are outside the scope of the static browser engine.
+
+### IAM policy evaluation order
+
+1. Any explicit `Deny` in an enabled layer returns `EXPLICIT_DENY`.
+2. The resource control policy must allow the request if enabled.
+3. The service control policy must allow the request if enabled.
+4. Check for a same-account resource policy grant.
+5. Require an identity policy grant or the resource grant from step 4.
+6. Intersect that grant with the permissions boundary if enabled.
+7. Intersect the result with the session policy if enabled.
+8. Return `ALLOW` before applying the AegisJIT guardrails.
 
 ### Persistence
 
@@ -92,7 +113,14 @@ evals/golden.jsonl -> evals/run_eval.py -> evals/results/latest.json
 golden/results.json -> scripts/sync_claims.py -> claims.json, README metrics block
 ```
 
-`backend/tests/test_claims_and_cleanroom.py` fails if any of these drift apart.
+Overall accuracy covers all 60 golden cases. The Brier score and skill score use the 30 policy and
+wildcard cases, comparing `block_confidence` with the expected block decision. The reference forecast
+is the observed block rate in those same 30 cases. Connector and crosswalk checks measure correctness
+separately.
+
+`backend/tests/test_claims_and_cleanroom.py` checks the mirrored results, claims, and README metrics.
+`make verify` also runs the [browser evaluator tests](../frontend/src/lib/__tests__/evaluators.test.ts)
+with Vitest before the frontend build.
 
 ## Diagrams
 
