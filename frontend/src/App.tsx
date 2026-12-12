@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, detectApiMode, onEngineMutation, type ApiMode } from './api/client';
 import { resetEngine, restoreEngine, snapshotEngine } from './api/mockEngine';
+import { DEFAULT_PROFILE } from './api/seedData';
 import type { ConnectorsResponse, CrosswalkResponse, EvalsResponse, HealthResponse, IdentitiesResponse, Profile, ReceiptsVerifyResponse } from './api/types';
 import { AppContext, provenanceText, type AppState, type Focus, type InspectorSubject, type OktaWorkbench, type RemediationState, type Workbench } from './state';
 import { FOLDER_LABEL, initialTheme, initialView, readParam, writeParams, type Theme, type ViewId } from './lib/url';
@@ -19,8 +20,9 @@ import { Evaluator } from './views/Evaluator';
 import { ConnectorDrift } from './views/ConnectorDrift';
 import { EvidencePacks } from './views/EvidencePacks';
 import { AuditProof } from './views/AuditProof';
+import { LandingPage } from './views/LandingPage';
+import { consoleRoute } from './lib/router';
 
-const DEFAULT_PROFILE = 'conductorone-agentic-iga';
 const PLACEHOLDER: Record<ViewId, string> = {
   entitlements: 'Filter identities, agents, ARNs...',
   jit: 'Filter requests, scopes, verdicts...',
@@ -68,13 +70,37 @@ function validRemediation(raw: unknown): Record<string, RemediationState> {
   return out;
 }
 
+function readRoute() {
+  return consoleRoute() ? `${readParam('profile') ?? DEFAULT_PROFILE}/${initialView()}` : null;
+}
+
 export function App() {
+  const [route, setRoute] = useState(readRoute);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    writeLocal({ theme });
+  }, [theme]);
+  useEffect(() => {
+    function restoreRoute() {
+      setRoute(readRoute());
+      setTheme(initialTheme());
+    }
+    window.addEventListener('popstate', restoreRoute);
+    return () => window.removeEventListener('popstate', restoreRoute);
+  }, []);
+  function onTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    writeParams({ theme: next });
+  }
+  return route === null
+    ? <LandingPage theme={theme} onTheme={onTheme} />
+    : <ControlPlaneApp key={route} theme={theme} onTheme={onTheme} />;
+}
+
+function ControlPlaneApp({ theme, onTheme }: { theme: Theme; onTheme: () => void }) {
   const local = useMemo(readLocal, []);
-  const [theme, setTheme] = useState<Theme>(() => {
-    const q = readParam('theme') ?? readParam('mode');
-    if (q === 'light' || q === 'dark') return q;
-    return local.theme ?? initialTheme();
-  });
   const [railCollapsed, setRailCollapsed] = useState<boolean>(local.railCollapsed ?? false);
   const [view, setView] = useState<ViewId>(initialView);
   const [profileId, setProfileId] = useState<string>(() => readParam('profile') ?? DEFAULT_PROFILE);
@@ -115,11 +141,7 @@ export function App() {
 
   const say = useCallback((msg: string) => setStatus(msg), []);
 
-  /* Theme and rail preferences -------------------------------------- */
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    writeLocal({ theme });
-  }, [theme]);
+  /* Rail preferences ------------------------------------------------ */
   useEffect(() => {
     writeLocal({ railCollapsed });
   }, [railCollapsed]);
@@ -295,7 +317,8 @@ export function App() {
     if (f) setFocus((prev) => ({ ...prev, ...f, nonce: prev.nonce + 1 }));
     setView(next);
     setFilter('');
-    writeParams({ tab: next === 'entitlements' ? null : next });
+    // Keep legacy root bookmarks on the console even when returning to its default view.
+    writeParams({ tab: next === 'entitlements' && window.location.pathname === '/console' ? null : next, folder: null });
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
@@ -539,11 +562,7 @@ export function App() {
             onExportZip={() => void exportZip()}
             zipBusy={zipBusy}
             theme={theme}
-            onTheme={() => {
-              const next = theme === 'dark' ? 'light' : 'dark';
-              setTheme(next);
-              writeParams({ theme: next });
-            }}
+            onTheme={onTheme}
             utility={{
               onReset: () => void onReset(),
               onExportState,
