@@ -69,7 +69,10 @@ async function audit(page: Page, mobile: boolean) {
     const content = Array.from(document.querySelectorAll(
       'main, .lp-shell main *, table, textarea, pre, .standfirst, .theorem, .prose, .verdict, .ledger, .heat, .exec-guide, .blast-card, #cedar-workbench, #bitemporal-replay',
     ));
-    const glassOnContent = content.filter((el) => getComputedStyle(el).backdropFilter !== 'none').map(label);
+    const glassOnContent = content.filter((el) => {
+      const bf = getComputedStyle(el).backdropFilter;
+      return Boolean(bf && bf !== 'none');
+    }).map(label);
     const overflow = Math.max(0, document.documentElement.scrollWidth - vw);
     const overflowing = [];
     if (overflow) {
