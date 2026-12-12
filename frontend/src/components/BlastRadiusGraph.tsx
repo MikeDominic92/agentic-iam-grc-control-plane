@@ -42,9 +42,6 @@ const graphStyles = `
   .blast-node[data-tone="amber"] rect { fill: var(--amber-wash); stroke: var(--amber-ink); }
   .blast-node[data-selected="true"] rect { stroke: var(--accent); stroke-width: 2.5; }
   .blast-subtitle { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
-  .blast-node-strip { display: flex; flex-wrap: wrap; gap: 6px; }
-  .blast-node-strip .pill { max-width: min(100%, 280px); }
-  .blast-node-strip .pill span { overflow: hidden; text-overflow: ellipsis; }
   .blast-detail { overflow-wrap: anywhere; }
   @media (max-width: 640px) {
     .blast-controls .btn, .blast-controls .pills, .blast-controls .pill { flex-grow: 1; justify-content: center; }
@@ -240,7 +237,7 @@ export function BlastRadiusGraph({ selectedIdentityId, onSelectIdentity }: Blast
         >
           {people.map((i) => (
             <option key={i.id} value={i.id}>
-              {i.display_name} · {i.principal_type === 'ai_agent' ? 'AI agent' : 'Human'} · Risk {i.risk_score}
+              {i.display_name} · {i.principal_type === 'ai_agent' ? 'AI agent' : 'Human'} · Baseline risk {i.risk_score}
             </option>
           ))}
         </select>

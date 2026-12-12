@@ -12,7 +12,7 @@ test('merge qa-phase3/qa-report.json', async () => {
   }
   const craft = Object.entries(parts).filter(([k]) => k.startsWith('craft-'));
   const views = craft.flatMap(([, c]) => Object.values(c.views as Record<string, any>));
-  const totals = {
+  const metrics = {
     craft_frames: craft.length,
     console_errors: craft.reduce((n, [, c]) => n + c.console_errors.length + c.page_errors.length, 0),
     axe_violations: craft.reduce((n, [, c]) => n + c.axe_violations.length, 0),
@@ -24,6 +24,13 @@ test('merge qa-phase3/qa-report.json', async () => {
     fonts_loaded_everywhere: views.every((v) => v.fonts_loaded.instrument_sans && v.fonts_loaded.ibm_plex_sans && v.fonts_loaded.fira_code),
     external_requests: craft.reduce((n, [, c]) => n + c.external_requests.length, 0) + (parts['gate-egress']?.external_requests?.length ?? 0),
     http_errors: craft.reduce((n, [, c]) => n + c.bad_responses.length, 0) + (parts['gate-egress']?.http_errors?.length ?? 0),
+  };
+  const totals = {
+    ...metrics,
+    floor_blockers: metrics.console_errors + metrics.axe_violations + metrics.horizontal_overflow_views
+      + metrics.small_touch_targets + metrics.clipped_command_bar_controls + metrics.inter_font_families
+      + metrics.glass_on_content_nodes + metrics.external_requests + metrics.http_errors
+      + (metrics.fonts_loaded_everywhere ? 0 : 1),
   };
   const gates = {
     iam_wildcard_sod001: parts['gate-iam-wildcard']?.pass === true,
@@ -61,6 +68,7 @@ test('merge qa-phase3/qa-report.json', async () => {
   expect(totals.glass_on_content_nodes).toBe(0);
   expect(totals.external_requests).toBe(0);
   expect(totals.http_errors).toBe(0);
+  expect(totals.floor_blockers).toBe(0);
   expect(Object.values(gates).every(Boolean), JSON.stringify(gates)).toBe(true);
   for (const shot of screenshots) expect(shot.bytes, shot.file).toBeGreaterThan(10_000);
 });

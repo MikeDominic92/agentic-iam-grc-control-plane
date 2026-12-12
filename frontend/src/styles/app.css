@@ -75,6 +75,10 @@ pre,
   font-variant-numeric: tabular-nums;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -1170,7 +1174,7 @@ section,
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 8px 20px;
   min-width: 0;
 }
 
@@ -1182,6 +1186,7 @@ section,
   color: var(--muted);
   font-size: 12.5px;
   max-width: 80ch;
+  text-wrap: pretty;
 }
 
 .sub-title {
@@ -1458,7 +1463,8 @@ section,
 }
 
 .seg-agent {
-  background: color-mix(in srgb, var(--accent) 40%, var(--track));
+  background: color-mix(in srgb, var(--accent) 58%, var(--track));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 72%, transparent);
 }
 
 .seg-standing {
@@ -1688,6 +1694,27 @@ section,
   background: color-mix(in srgb, var(--surface) 16%, var(--ink));
   border-color: transparent;
   color: var(--surface);
+}
+
+#cedar-workbench .pill {
+  padding-inline: 12px;
+}
+
+.blast-node-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.blast-node-strip .pill {
+  max-width: min(100%, 280px);
+}
+
+.blast-node-strip .pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .table-wrap {

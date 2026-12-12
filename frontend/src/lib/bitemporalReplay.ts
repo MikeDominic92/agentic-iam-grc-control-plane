@@ -1,4 +1,5 @@
 import { AS_OF, GENESIS_HASH, MAX_JIT_HOURS } from '../api/seedData';
+import { canonicalJson, sha256Hex } from '../api/sha256';
 import type { IdentitiesResponse, IdentityStatus, PrincipalType, Receipt } from '../api/types';
 
 export type BitemporalMilestone = {
@@ -112,10 +113,20 @@ function readLedger(receipts: Receipt[], knowledgeSeq: number) {
   const subjectsAtK = new Set<string>();
   const approvalsAtK = new Set<string>();
   let headHashAtK = GENESIS_HASH;
-  let chainValidAtK = true;
-  for (const receipt of receiptsAtK) {
-    if (receipt.prev_hash !== headHashAtK || !receipt.receipt_hash?.trim()) chainValidAtK = false;
-    headHashAtK = receipt.receipt_hash;
+  let chainValidAtK = receiptsAtK.length === k;
+  for (let i = 0; i < receiptsAtK.length; i++) {
+    const receipt = receiptsAtK[i];
+    const { receipt_hash, ...body } = receipt;
+    if (
+      receipt.seq !== i + 1 ||
+      receipt.prev_hash !== headHashAtK ||
+      typeof receipt_hash !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(receipt_hash) ||
+      sha256Hex(canonicalJson(body)) !== receipt_hash
+    ) {
+      chainValidAtK = false;
+    }
+    headHashAtK = typeof receipt_hash === 'string' ? receipt_hash : '';
     subjectsAtK.add(receipt.subject_id);
     if (receipt.event_type === 'jit.approve' && receipt.seq <= k) approvalsAtK.add(receipt.subject_id);
   }

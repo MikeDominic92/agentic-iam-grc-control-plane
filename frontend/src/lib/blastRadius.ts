@@ -111,7 +111,7 @@ function scopedGrant(g: Grant): Grant {
   const service = prefix || /^arn:[^:]+:([a-z0-9-]+):/i.exec(resource)?.[1]?.toLowerCase();
   const scope = service && !Object.hasOwn(Object.prototype, service) ? `${service}:*` : '*';
   const reads = leastPrivilegeActions(g.system, g.system === 'AWS IAM' ? resource : '', scope);
-  const actions = [...new Set(['sts:GetCallerIdentity', ...reads])];
+  const actions = g.system === 'AWS IAM' ? [...new Set(['sts:GetCallerIdentity', ...reads])] : reads;
   return {
     id: `1h:${g.id}`, system: g.system, resource, permission: actions.join(', '),
     privilege: 'read', grant_type: 'ephemeral', is_wildcard: false,

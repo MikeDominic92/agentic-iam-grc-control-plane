@@ -1,8 +1,53 @@
 import { test, expect } from '@playwright/test';
-import { closeInspector, folder, guard, open, writePart } from './helpers';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { Receipt } from '../frontend/src/api/types';
+import { REPO, closeInspector, folder, guard, open, requireFront, writePart } from './helpers';
 
 test('Phase 5 walkthrough from access review to signed JIT replay', async ({ page }) => {
   const t0 = Date.now();
+  await test.step('Replay detects tampering from genesis through K and ignores receipts after K', async () => {
+    const { createServer } = await import(pathToFileURL(requireFront.resolve('vite')).href);
+    const server = await createServer({
+      root: resolve(REPO, 'frontend'),
+      configFile: false,
+      server: { middlewareMode: true, hmr: false, watch: null },
+      appType: 'custom',
+      optimizeDeps: { noDiscovery: true },
+    });
+    try {
+      const { mockApi } = await server.ssrLoadModule('/src/api/mockEngine.ts');
+      const { AS_OF, DEFAULT_PROFILE } = await server.ssrLoadModule('/src/api/seedData.ts');
+      const { evaluateBitemporalSlice } = await server.ssrLoadModule('/src/lib/bitemporalReplay.ts');
+      const identities = mockApi.identities(DEFAULT_PROFILE);
+      const { receipts } = mockApi.verifyReceipts();
+      const max = receipts.length;
+      const validAt = (ledger: Receipt[], k: number) => evaluateBitemporalSlice(identities, ledger, AS_OF, k).chainValidAtK;
+
+      expect(max).toBeGreaterThan(5);
+      expect(validAt(receipts, 5)).toBe(true);
+      expect(validAt(receipts, max)).toBe(true);
+
+      const firstChanged = structuredClone(receipts);
+      firstChanged[0].actor = 'human:mallory';
+      expect(validAt(firstChanged, 5)).toBe(false);
+      expect(validAt(firstChanged, max)).toBe(false);
+
+      const malformed = structuredClone(receipts);
+      malformed[0].seq = 99;
+      malformed[0].receipt_hash = 'not-a-sha256';
+      malformed[1].prev_hash = 'not-a-sha256';
+      expect(validAt(malformed, 2)).toBe(false);
+
+      const lastChanged = structuredClone(receipts);
+      lastChanged[max - 1].actor = 'human:mallory';
+      expect(validAt(lastChanged, max - 1)).toBe(true);
+      expect(validAt(lastChanged, max)).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
+
   const g = guard(page);
   // Transport failures never reach the guard's HTTP response listener.
   const failedRequests: string[] = [];
@@ -75,6 +120,7 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
     const simulate = byId('blast-simulate-1h');
     await simulate.click();
     await expect(simulate).toHaveAttribute('aria-pressed', 'true');
+    await expect(principal.locator('option:checked')).toContainText(`Baseline risk ${before[1]}`);
     for (const [i, label] of labels.entries()) {
       const value = metric(label);
       await expect(value).toHaveText(/^\d+ -> \d+$/);
@@ -92,6 +138,15 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
     await expect(byId('blast-node-detail')).toContainText('sts:GetCallerIdentity');
     await expect(byId('blast-node-detail')).toContainText('1h read only');
     const result = await summary.innerText();
+    for (const [id, reads] of [
+      ['ag-06', 'okta.users.read, okta.groups.read'],
+      ['h-04', 'User.Read.All, Group.Read.All'],
+      ['h-03', 'controls:read, evidence:read'],
+    ]) {
+      await principal.selectOption(id);
+      await expect(byId('blast-node-list').getByRole('button', { name: `grant, ${reads}`, exact: true })).toBeVisible();
+    }
+    await principal.selectOption('ag-02');
     await simulate.click();
     await expect(summary).not.toContainText('->');
     await expect(allAccounts).toBeVisible();
@@ -125,9 +180,12 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
   };
   const verdict = byId('cedar-verdict-word');
   const rules = byId('cedar-verdict').locator('.chip code');
+  const activePreset = byId('cedar-workbench').getByRole('button', { pressed: true });
+  await expect(byId('cedar-preset-s3-read')).toHaveAttribute('aria-pressed', 'true');
   for (const [preset, rule] of Object.entries(presets)) {
     await test.step(`Cedar preset ${preset}`, async () => {
       await byId(`cedar-preset-${preset}`).click();
+      await expect(activePreset).toHaveAttribute('data-testid', `cedar-preset-${preset}`);
       await expect(verdict).toHaveText(rule ? 'DENY' : 'ALLOW');
       await expect(rules).toHaveText(rule ? [rule] : []);
     });
@@ -139,6 +197,7 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
     const editor = byId('cedar-editor');
     const policy = await editor.inputValue();
     await editor.fill('*:*');
+    await expect(activePreset).toHaveCount(0);
     await expect(verdict).toHaveText('DENY');
     await expect(rules).toHaveText(['SOD-001']);
     await editor.fill('permit (principal, action,');
@@ -151,8 +210,13 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
     await expect(verdict).toHaveText('ALLOW');
     await expect(byId('cedar-parity')).toHaveText('Differs from AWS IAM (EXPLICIT_DENY)');
 
+    await byId('cedar-preset-s3-read').click();
+    await byId('cedar-duration').fill('1');
+    await expect(activePreset).toHaveCount(0);
+    await byId('cedar-preset-s3-read').click();
     await byId('tuple-action').fill('s3:ListBucket');
     await byId('cedar-sync-iam').click();
+    await expect(activePreset).toHaveCount(0);
     for (const field of ['principal', 'action', 'resource', 'duration', 'approver', 'status']) {
       await expect(byId(`cedar-${field}`)).toHaveValue(await byId(`tuple-${field}`).inputValue());
     }
@@ -176,6 +240,7 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
     await expect(byId('view-architecture')).toBeVisible();
     await expect(byId('bitemporal-replay')).toBeVisible();
     await expect(badge).toHaveText('VERIFIED');
+    await expect(byId('bitemporal-kpis')).toContainText('Recomputed SHA-256 links 1..K from genesis');
     const liveTime = await l.innerText();
     const liveHash = await hash.innerText();
     const max = await maxKnowledgeSeq();

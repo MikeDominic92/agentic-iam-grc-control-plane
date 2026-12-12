@@ -202,6 +202,9 @@ function Timeline({ identities, receipts }: { identities: IdentitiesResponse; re
             <span className={`vpill ${chainValid ? 'word-allow' : 'word-deny'}`} data-testid="bitemporal-chain-badge">
               {chainValid ? 'VERIFIED' : 'BROKEN'}
             </span>
+            <span className="section-note">
+              {chainValid ? 'Recomputed SHA-256 links 1..K from genesis' : 'SHA-256 mismatch in links 1..K'}
+            </span>
             {freshSeq != null && freshSeq === snap.receiptsAtK.at(-1)?.seq && <span className="chip" data-tone="emerald">New receipt #{freshSeq}</span>}
           </div>
           <button type="button" className="btn btn-sm" onClick={() => void verifyChain()}>Verify full chain</button>

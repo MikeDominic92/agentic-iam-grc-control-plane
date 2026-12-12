@@ -12,8 +12,9 @@ export function CedarPanel() {
   const { evaluation, workbench } = useApp();
   const [policy, setPolicy] = useState(SEED_CEDAR_POLICIES);
   const [request, setRequest] = useState(() => requestForm(CEDAR_PRESETS[0].request));
+  const [activePreset, setActivePreset] = useState<string | null>(CEDAR_PRESETS[0].id);
   const { context } = request;
-  const setContext = (patch: Partial<typeof context>) => setRequest({ ...request, context: { ...context, ...patch } });
+  const setContext = (patch: Partial<typeof context>) => updateRequest({ ...request, context: { ...context, ...patch } });
   const res = useMemo(() => evaluateCedar(policy, {
     ...request,
     context: { ...request.context, durationHours: Number(request.context.durationHours) },
@@ -23,9 +24,19 @@ export function CedarPanel() {
   const iamDecision = iam === 'EXPLICIT_DENY' || iam === 'IMPLICIT_DENY' ? 'DENY' : iam;
   const matches = iamDecision === res.verdict;
 
+  function updatePolicy(next: string) {
+    setPolicy(next);
+    setActivePreset(null);
+  }
+
+  function updateRequest(next: typeof request, presetId: string | null = null) {
+    setRequest(next);
+    setActivePreset(presetId);
+  }
+
   function syncFromIam() {
     const { principalArn, action, resource, durationHours, approverId, principalStatus } = workbench.iam.tuple;
-    setRequest({
+    updateRequest({
       principal: principalArn,
       action,
       resource,
@@ -44,19 +55,19 @@ export function CedarPanel() {
       </div>
 
       <div className="row" role="group" aria-label="Cedar test requests">
-        {CEDAR_PRESETS.map((p) => (
+        {CEDAR_PRESETS.map((preset) => (
           <button
-            key={p.id}
+            key={preset.id}
             type="button"
-            className="btn btn-sm"
-            style={{ whiteSpace: 'normal' }}
-            onClick={() => setRequest(requestForm(p.request))}
-            data-testid={`cedar-preset-${p.id}`}
+            className="pill"
+            aria-pressed={activePreset === preset.id}
+            onClick={() => updateRequest(requestForm(preset.request), preset.id)}
+            data-testid={`cedar-preset-${preset.id}`}
           >
-            {p.label}
+            {preset.label}
           </button>
         ))}
-        <button type="button" className="btn btn-sm btn-accent-soft" onClick={syncFromIam} data-testid="cedar-sync-iam">
+        <button type="button" className="btn btn-sm" onClick={syncFromIam} data-testid="cedar-sync-iam">
           Sync from AWS Test Request
         </button>
       </div>
@@ -89,7 +100,7 @@ export function CedarPanel() {
         <div className="section" style={{ gap: 10, alignSelf: 'stretch', gridTemplateRows: 'auto 1fr' }}>
           <div className="section-head">
             <label className="field-label" htmlFor="cedar-editor">Cedar policy editor</label>
-            <button type="button" className="btn btn-sm" disabled={policy === SEED_CEDAR_POLICIES} onClick={() => setPolicy(SEED_CEDAR_POLICIES)}>
+            <button type="button" className="btn btn-sm" disabled={policy === SEED_CEDAR_POLICIES} onClick={() => updatePolicy(SEED_CEDAR_POLICIES)}>
               Reset policy
             </button>
           </div>
@@ -98,7 +109,7 @@ export function CedarPanel() {
             className="textarea"
             rows={14}
             value={policy}
-            onInput={(e) => setPolicy(e.currentTarget.value)}
+            onInput={(e) => updatePolicy(e.currentTarget.value)}
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="off"
@@ -113,15 +124,15 @@ export function CedarPanel() {
           <div className="tuple-grid">
             <label className="field wide">
               <span className="field-label">Principal</span>
-              <input className="input mono" value={request.principal} onInput={(e) => setRequest({ ...request, principal: e.currentTarget.value })} spellCheck={false} autoComplete="off" data-testid="cedar-principal" />
+              <input className="input mono" value={request.principal} onInput={(e) => updateRequest({ ...request, principal: e.currentTarget.value })} spellCheck={false} autoComplete="off" data-testid="cedar-principal" />
             </label>
             <label className="field wide">
               <span className="field-label">Action</span>
-              <input className="input mono" value={request.action} onInput={(e) => setRequest({ ...request, action: e.currentTarget.value })} spellCheck={false} autoComplete="off" data-testid="cedar-action" />
+              <input className="input mono" value={request.action} onInput={(e) => updateRequest({ ...request, action: e.currentTarget.value })} spellCheck={false} autoComplete="off" data-testid="cedar-action" />
             </label>
             <label className="field wide">
               <span className="field-label">Resource</span>
-              <input className="input mono" value={request.resource} onInput={(e) => setRequest({ ...request, resource: e.currentTarget.value })} spellCheck={false} autoComplete="off" data-testid="cedar-resource" />
+              <input className="input mono" value={request.resource} onInput={(e) => updateRequest({ ...request, resource: e.currentTarget.value })} spellCheck={false} autoComplete="off" data-testid="cedar-resource" />
             </label>
             <label className="field">
               <span className="field-label">Duration hours</span>

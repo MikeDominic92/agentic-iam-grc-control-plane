@@ -251,7 +251,7 @@ function EvidenceCard({ signingAlg }: { signingAlg: string }) {
       {receipts && <ChainViz count={receipts.count} valid={valid} />}
       {receipts && (
         <p className="card-sub">
-          head <span className="mono">{receipts.head_hash.slice(0, 16)}</span> · genesis 0x00
+          head <span className="mono">{receipts.head_hash.slice(0, 12)}</span> · <span className="nowrap">genesis 0x00</span>
         </p>
       )}
       <p className="sign-line" data-testid="posture-signing">
