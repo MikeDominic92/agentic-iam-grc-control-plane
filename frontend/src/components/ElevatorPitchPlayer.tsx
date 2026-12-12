@@ -27,8 +27,8 @@ export function ElevatorPitchPlayer() {
           <video ref={videoRef} controls playsInline preload="metadata" poster="/media/aegisjit-elevator-30s-poster.webp"
             width={1920} height={1080} data-testid="lp-pitch-video" className="lp-pitch-video" aria-labelledby="pitch-heading"
             onTimeUpdate={({ currentTarget }) => setCurrent(chapters.findLastIndex(({ start }) => currentTarget.currentTime >= start))}>
-            <source src="/media/aegisjit-elevator-30s.webm" type="video/webm" />
             <source src="/media/aegisjit-elevator-30s.mp4" type="video/mp4" />
+            <source src="/media/aegisjit-elevator-30s.webm" type="video/webm" />
             <track kind="captions" src="/media/aegisjit-elevator-30s.vtt" srcLang="en" label="English captions" default />
           </video>
         </div>

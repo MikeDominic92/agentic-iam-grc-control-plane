@@ -126,7 +126,7 @@ export function LandingPage({ theme, onTheme }: PageProps) {
           <div className="lp-container">
             <div className="lp-hero-head">
               <h1 className="lp-h1">Stop employees and AI bots from getting full admin keys.</h1>
-              <p className="lp-hero-sub">Grant 1-hour teammate-approved access with tamper-proof audit proof.</p>
+              <p className="lp-hero-sub">Grant 1-hour teammate-approved access with tamper-proof audit records.</p>
               <div className="lp-hero-cta">
                 <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-hero-cta">Open live console<IconArrow /></a>
                 <a href="#pitch" className="lp-btn lp-btn-lg" data-testid="lp-hero-pitch-cta"><IconPlay />Watch 30s pitch</a>
