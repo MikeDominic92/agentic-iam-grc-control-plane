@@ -1,34 +1,46 @@
-# Aegis design guide for Phase 7
+# Aegis design system
 
 Aegis shows who holds access, which requests break policy, and whether the audit receipts still verify.
-The landing page lets visitors test one request. The console opens the Access Risk Ledger with a short
-guide and four live cards. Select a guardrail to read its rule, proof, and counterexample in the Inspector.
+On the landing page, visitors can narrow a request and see which cloud zones it can reach. The console
+opens the Access Risk Ledger. Select a guardrail to read its rule, proof, and counterexample in the Inspector.
 
-The landing page and console share the Executive Midnight dark default and an Arctic Slate light toggle.
+Both routes default to True Obsidian Dark. The theme toggle switches to Pure Mercury White Light.
 Both routes honor `?theme=light` and `?theme=dark` and keep the chosen theme across reloads.
 `tokens.json` defines the design tokens (W3C DTCG 2025.10). The app uses them through
 `frontend/src/styles/tokens.css`.
 
+## BrandMark and favicon
+
+The **Time-Boxed 1h Gate** uses a bespoke **Split-Keyhole Arc**. The keyhole represents access and
+the arc represents the one-hour limit. Pair the mark with the Aegis name in the header and expanded
+sidebar. Use the same silhouette on its own in the collapsed rail and browser favicon.
+
 ## Public landing page
 
-`/` opens the public workbench. The headline reads "Stop employees and AI bots from getting full admin keys."
-Phase 7 retires the metallic vault imagery, the audit chain image plates, and the `VaultStage3D` WebGL
-canvas. Visitors can now change a request, watch a short example, and inspect the receipts directly.
+### Interactive Radial Blast-Radius Hero
 
-### Live Access-Request Gate
+The headline on `/` reads "Stop employees and AI bots from getting full admin keys." The radial graph
+(`lp-radial-blast`) shows the reach of the provisioning agent's request. Each of the seven cloud zones
+is a button. Select a zone to inspect its access.
 
-The workbench starts locked on a wildcard request. IAM reports `EXPLICIT_DENY` and Cedar reports
-`DENY`. Applying the fix scopes the request and both verdicts change to `ALLOW`. Selecting the
-duration scenario locks the gate again. Expand the code summary to edit the live policy in a textarea.
+The workbench (`lp-workbench`) starts locked. Apply the one-hour read-only fix (`lp-apply-fix`) to
+compare the two policy decisions and see how the grant changes the agent's reach.
 
-The Blast Radius Map starts with principal `ag-02`. Simulate a one-hour grant to see how many
-wildcards the change removes and compare reachable zones and estimated risk before and after the fix.
+| Request | AWS IAM | Cedar | Gate state |
+| :--- | :--- | :--- | :--- |
+| Full admin (`*:*`) | `EXPLICIT_DENY` | `DENY` | `locked` |
+| One-hour read-only grant | `ALLOW` | `ALLOW` | `scoped` |
 
-### 30-second Keynote Video Theater (`#pitch`)
+Selecting the duration scenario locks the gate again. Expand the code summary to edit the live policy.
+The Blast Radius Map starts with principal `ag-02`. Simulate a one-hour grant to compare reachable
+zones, estimated risk, and the number of wildcards removed.
 
-A local poster stays visible until the viewer starts playback with the native video controls.
-The browser can choose WebM or MP4. A WebVTT track supplies captions. All media comes from
-`/media/` on the same origin. Playback never starts automatically.
+### Live-Software 30s Demo Cinema (`#pitch`)
+
+The 30-second recording shows the software in use. A local poster stays visible until the viewer
+starts playback with the native controls. Captions appear below the video so they leave the controls
+and policy decisions visible. The player offers WebM and MP4 sources and a WebVTT captions track.
+All media comes from `/media/` on the same origin. Playback never starts automatically.
 
 ### Proof Ledger and audit chapters
 
@@ -36,19 +48,23 @@ The Proof Ledger (`#proof`) reads its figures from `claims.json`. The three chap
 let visitors check a rule, reconstruct past access, and verify the evidence.
 
 1. **Rule Explorer.** Select `SOD-002` to see why every elevation expires within four hours.
-2. **Bitemporal Replay.** Valid time (L) selects when access was in effect. Ledger sequence (K)
-   limits the evidence to receipts recorded by that point. At sequence zero the chain starts with
-   a hash of 64 zeroes.
-3. **Live SVG Audit Receipt Chain.** `AuditChainSvg` draws three interactive receipt buttons from
-   the live chain. Recompute the SHA-256 chain to see the verification time and the result,
-   `VERIFIED` or `BROKEN`.
+2. **Past access.** Use **Past access date** to see who had access on a given date.
+   Use **Audit ledger step** to include only receipts recorded by that step. Move the first slider
+   to the start for "Pre-leaver baseline". At step zero the page shows the first 16 digits of the
+   initial hash, `0000000000000000`.
+3. **Interactive SHA-256 Audit Chain.** The graph (`lp-audit-chain-svg`) presents three receipts as
+   buttons. Select a receipt to inspect it. Recompute the chain to check for changes and see the
+   verification time and result, `VERIFIED` or `BROKEN`.
 
-### Console navigation
+### Console navigation and footer
 
 The main action opens `/console`. Six preset links open the console with the selected profile.
 Root links with `profile`, `tab` or `folder` also open the console. The **Aegis** home link in the
 rail or mobile drawer returns to `/`. Its accessible name is "Aegis IAM control plane home" in the
 expanded view and "Aegis home" in the collapsed rail.
+
+The landing footer links to the source on [GitHub](https://github.com/MikeDominic92/agentic-iam-grc-control-plane)
+and the author's [Portfolio](https://mikedominic-portfolio-26.netlify.app).
 
 ## 1. Console typography
 
@@ -66,66 +82,28 @@ and stat use `tabular-nums` so columns never jitter while data refreshes.
 
 ## 2. Palettes
 
-### Executive Midnight (dark default)
-
-| Token | Hex | Role |
+| Role | True Obsidian Dark (default) | Pure Mercury White Light (toggle) |
 | :--- | :--- | :--- |
-| `--canvas` | `#090E1A` | App canvas |
-| `--surface` | `#111827` | Cards, sidebar, drawer, popovers |
-| `--sunken` | `#0D1424` | Table headers, code wells, inputs |
-| `--ink` | `#E5EAF2` | Primary text |
-| `--muted` | `#94A3B8` | Secondary text |
-| `--rule` | `#1F2A3C` | 1px borders (decorative) |
-| `--edge` | `#5B6B82` | Control boundaries (3:1 UI) |
-| `--accent` | `#60A5FA` | Primary CTA fill, active navigation, focus ring, links |
-| `--on-accent` | `#090E1A` | Primary CTA text |
-| `--crimson` / `--crimson-ink` | `#DC2626` / `#F87171` | Wildcard exposure |
-| `--amber` / `--amber-ink` | `#D97706` / `#FBBF24` | Standing admin, drift |
-| `--emerald` / `--emerald-ink` | `#059669` / `#34D399` | Verified chain |
+| Page canvas (`--canvas`) | `#09090B` | `#FFFFFF` |
+| Cards, sidebar and overlays (`--surface`) | `#111114` | `#FFFFFF` |
+| Inset panels, inputs and code wells (`--sunken`) | `#18181C` | `#F8F9FA` |
+| Decorative hairlines (`--rule`) | `rgba(255,255,255,0.08)` | `#E5E7EB` |
+| Primary CTA fill | Linear Cobalt `#2563EB` | Cobalt `#1D4ED8` |
+| Primary CTA ink | `#FFFFFF` | `#FFFFFF` |
+| Text links | `#60A5FA` | `#1D4ED8` |
 
-The primary CTA pairs a `#60A5FA` fill with `#090E1A` text for **7.58:1** contrast.
-Use Electric Cobalt (`#3B82F6`) for graphical strokes. It clears 3:1 against both the
-`#090E1A` canvas and the `#111827` surface.
+Keep dark ledger rows desaturated. Place a `6px` status dot beside a written label so a reader
+can identify the state without relying on color. Crimson marks wildcard exposure or a blocked
+request, amber marks standing admin access or drift, and emerald marks a verified chain or an
+allowed request. Reserve hairlines for row and panel separators. Controls need a distinct boundary.
 
-### Arctic Slate (light toggle)
+### 2.1 Contrast
 
-| Token | Hex | Role |
-| :--- | :--- | :--- |
-| `--canvas` | `#F4F7FB` | App canvas behind cards |
-| `--surface` | `#FFFFFF` | Cards, sidebar, drawer, popovers |
-| `--sunken` | `#F8FAFC` | Table headers, code wells, inputs |
-| `--ink` | `#0F172A` | Primary text |
-| `--muted` | `#475569` | Secondary text, metadata, column heads |
-| `--rule` | `#E2E8F0` | 1px card borders and row separators (decorative) |
-| `--edge` | `#7C8BA1` | Input and control boundaries (3:1 UI) |
-| `--accent` | `#1B4BD6` | Primary CTA, active nav, focus ring, links |
-| `--on-accent` | `#FFFFFF` | Text on cobalt |
-| `--crimson` / `--crimson-ink` | `#DC2626` / `#B91C1C` | Wildcard exposure, terminated but active, blocked verdicts |
-| `--amber` / `--amber-ink` | `#D97706` / `#B45309` | Standing admin, drift, expiring evidence |
-| `--emerald` / `--emerald-ink` | `#059669` / `#047857` | Verified chain, ALLOW, passing controls |
+White ink on the Linear Cobalt CTA gives **5.17:1** contrast in dark mode. White ink on the
+Cobalt CTA gives **6.70:1** in light mode. Both meet WCAG 2.2 AA for normal text. In dark mode,
+use the lighter blue for text links so they stay legible against the canvas, cards and inset panels.
 
-The `*` fill hues (`--crimson`, `--amber`, `--emerald`) paint meters, gauge arcs, status dots, and heatmap
-cells. Any text in a status color uses the matching `*-ink` token, which clears 4.5:1 on both surfaces. No
-purple, no violet, no gradients on text, no glow.
-
-### 2.1 Measured contrast (WCAG 2.2 relative luminance)
-
-| Pair | Light | Dark | Requirement |
-| :--- | ---: | ---: | :--- |
-| ink on canvas | 16.61 | 15.96 | 4.5 text |
-| ink on surface | 17.85 | 14.68 | 4.5 text |
-| muted on canvas | 7.05 | 7.52 | 4.5 text |
-| muted on surface | 7.58 | 6.92 | 4.5 text |
-| muted on sunken | 7.24 | 7.17 | 4.5 text |
-| accent on surface | 6.94 | 6.98 | 4.5 text, 3.0 UI |
-| on-accent on accent | 6.94 | 7.58 | 4.5 text |
-| crimson-ink on surface | 6.47 | 6.41 | 4.5 text |
-| amber-ink on surface | 5.02 | 10.63 | 4.5 text |
-| emerald-ink on surface | 5.48 | 9.23 | 4.5 text |
-| edge on surface | 3.46 | 3.27 | 3.0 UI |
-| rule on surface | 1.23 | 1.23 | decorative only |
-
-## 3. Layout topology
+## 3. Console layout
 
 ```text
 +-------------------+----------------------------------------------------------------------+
@@ -148,7 +126,7 @@ purple, no violet, no gradients on text, no glow.
 +-------------------+----------------------------------------------------------------------+
 ```
 
-1. **Control plane sidebar, 244px.** Brand lockup (shield mark plus `Aegis`), the workspace profile
+1. **Control plane sidebar, 244px.** Split-Keyhole Arc and `Aegis`, the workspace profile
    selector (a styled native select, so `?profile=` stays in sync and keyboard behavior is native), five views
    with live count pills, and the Cryptographic Chain Health card pinned to the bottom with an emerald status
    dot, link count, head hash, and signing algorithm. Collapsible to a 68px icon rail.
@@ -186,7 +164,8 @@ one rule visible beside each user.
   `inset 0 1px 0 rgba(255,255,255,0.05)` rim highlight.
 - **Controls.** `8px` radius, `--edge` boundary on inputs, pills at full radius for filters, counts, and status.
 - **Glass is limited to overlays.** The command bar and all content inside `main` stay matte. The drawer
-  header and utilities popover use glass. They switch to an opaque `--surface` for
+  header and utilities popover use glass. The utilities menu uses `blur(20px)`. Both overlays
+  switch to an opaque `--surface` with no blur for
   `prefers-reduced-transparency: reduce`, `prefers-contrast: more`, or browsers without `backdrop-filter`.
 - **Visualizations.** The exposure gauge uses a 270 degree SVG arc. The identity split, risk meters, and
   heatmap use flat fills from the status hues. Each arc, bar, and cell pairs color with a number or word.
@@ -201,12 +180,12 @@ one rule visible beside each user.
 
 ## 6. Accessibility floor
 
-- Both themes meet WCAG 2.2 AA with at least 4.5:1 for text and 3:1 for UI boundaries (see 2.1).
+- Use at least 4.5:1 contrast for normal text and 3:1 for control boundaries in both themes.
 - Targets at least 24 by 24px on desktop and 44 by 44px at 960px and below.
 - Sortable headers are buttons inside `th[aria-sort]`. Filter pills are `aria-pressed` toggles.
 - Verdict regions use `aria-live="polite"`. Parse failures render `role="alert"`.
 - The sticky command bar never covers a focused element (`scroll-margin-top`).
-- The nine-device matrix requires zero horizontal page overflow from 320px to 1920px in both Light and Dark.
+- Check all eight views at each of the nine viewport sizes in both themes. No page may overflow horizontally.
 
 | Phones | Tablet | Desktop |
 | :--- | :--- | :--- |

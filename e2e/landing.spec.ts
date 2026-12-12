@@ -23,7 +23,7 @@ function expectClean(g: Guard) {
 test.describe.configure({ mode: 'serial' });
 let started: number | undefined;
 
-test('Landing page Dark-Lead gate, 30s Keynote pitch, live SVG audit chain, routing, and console round-trip', async ({ page }) => {
+test('Landing page blast radius graph, 30s demo, audit chain, footer links, and console round-trip', async ({ page }) => {
   started = Date.now();
   const g = guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -33,8 +33,9 @@ test('Landing page Dark-Lead gate, 30s Keynote pitch, live SVG audit chain, rout
   await expect(page.locator('.lp-vault-canvas')).toHaveCount(0);
   await expect(page.locator('img[src*="/art/vault-hero"], img[src*="/art/audit-chain"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Stop employees and AI bots from getting full admin keys.', exact: true })).toBeVisible();
+  expect(await page.locator('main').innerText()).not.toMatch(/tamper-proof/i);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(9, 14, 26)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(9, 9, 11)');
 
   const workbench = page.getByTestId('lp-workbench');
   const iam = page.getByTestId('lp-iam-verdict');
@@ -44,6 +45,11 @@ test('Landing page Dark-Lead gate, 30s Keynote pitch, live SVG audit chain, rout
   await expect(iam).toHaveText('EXPLICIT_DENY');
   await expect(cedar).toHaveText('DENY');
   await expect(workbench).toHaveAttribute('data-gate-state', 'locked');
+  const radial = page.getByTestId('lp-radial-blast');
+  await expect(radial).toBeVisible();
+  const zones = radial.locator('[role="button"]');
+  await expect(zones).toHaveCount(7);
+  for (const zone of await zones.all()) await zone.click({ trial: true });
   await page.getByTestId('lp-apply-fix').click();
   await expect(iam).toHaveText('ALLOW');
   await expect(cedar).toHaveText('ALLOW');
@@ -123,8 +129,8 @@ test('Landing page Dark-Lead gate, 30s Keynote pitch, live SVG audit chain, rout
   await expect(rule).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#lp-rule h3')).toHaveText('Every elevation expires within four hours');
 
-  const valid = page.getByRole('slider', { name: 'Valid time (L)' });
-  const ledger = page.getByRole('slider', { name: 'Ledger sequence (K)' });
+  const valid = page.getByRole('slider', { name: 'Past access date' });
+  const ledger = page.getByRole('slider', { name: 'Audit ledger step' });
   await valid.press('Home');
   await expect(valid).toHaveValue('0');
   await expect(valid).toHaveAttribute('aria-valuetext', 'Pre-leaver baseline');
@@ -142,13 +148,21 @@ test('Landing page Dark-Lead gate, 30s Keynote pitch, live SVG audit chain, rout
   await expect(page.locator('.lp-chain-controls time')).toBeVisible();
   await expect(page.locator('.lp-chain-controls strong')).toHaveText('VERIFIED');
 
+  const footer = page.locator('footer');
+  const github = footer.getByRole('link', { name: 'GitHub' });
+  const portfolio = footer.getByRole('link', { name: 'Portfolio' });
+  await expect(github).toHaveAttribute('href', 'https://github.com/MikeDominic92/agentic-iam-grc-control-plane');
+  await expect(portfolio).toHaveAttribute('href', 'https://mikedominic-portfolio-26.netlify.app');
+  await github.click({ trial: true });
+  await portfolio.click({ trial: true });
+
   const toggle = page.getByTestId('lp-theme-toggle');
   await toggle.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(244, 247, 251)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(255, 255, 255)');
   await toggle.click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(9, 14, 26)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(9, 9, 11)');
 
   await page.getByTestId('lp-hero-cta').click();
   await expect(page).toHaveURL(url => url.pathname === '/console' && !url.searchParams.has('profile'));
