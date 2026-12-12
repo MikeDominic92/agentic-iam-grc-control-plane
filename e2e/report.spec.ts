@@ -33,18 +33,34 @@ test('merge qa-phase3/qa-report.json', async () => {
     fuzz_deterministic_or_alert: parts['gate-fuzz']?.pass === true,
     persistence_reset_import: parts['gate-persistence']?.pass === true,
     zero_egress: parts['gate-egress']?.pass === true,
+    phase5_features: parts['gate-phase5']?.pass === true,
   };
-  const screenshots = ['1440x900-light.png', '1440x900-dark.png', '390x844-light.png'].map((f) => ({ file: `qa-phase3/${f}`, bytes: existsSync(resolve(QA_DIR, f)) ? statSync(resolve(QA_DIR, f)).size : 0 }));
+  const screenshots = [
+    '320x728-light.png', '320x728-dark.png',
+    '390x844-light.png', '390x844-dark.png',
+    '768x1024-light.png',
+    '1440x900-light.png', '1440x900-dark.png',
+    '1440x900-light-inspector.png', '1440x900-dark-inspector.png',
+    '1920x1080-light.png',
+    '1440x900-light-blast.png', '1440x900-dark-blast.png',
+    '1440x900-light-cedar.png',
+    '1440x900-light-replay.png', '1440x900-dark-replay.png',
+  ].map((f) => {
+    const path = resolve(QA_DIR, f);
+    return { file: `qa-phase3/${f}`, bytes: existsSync(path) ? statSync(path).size : 0 };
+  });
   const report = { generated_at: new Date().toISOString(), seed: 20261207, totals, gates, screenshots, parts };
   writeFileSync(resolve(QA_DIR, 'qa-report.json'), `${JSON.stringify(report, null, 2)}\n`);
+  expect(totals.craft_frames).toBe(18);
   expect(totals.console_errors).toBe(0);
   expect(totals.axe_violations).toBe(0);
   expect(totals.horizontal_overflow_views).toBe(0);
   expect(totals.small_touch_targets).toBe(0);
+  expect(totals.clipped_command_bar_controls).toBe(0);
   expect(totals.inter_font_families).toBe(0);
   expect(totals.glass_on_content_nodes).toBe(0);
   expect(totals.external_requests).toBe(0);
   expect(totals.http_errors).toBe(0);
   expect(Object.values(gates).every(Boolean), JSON.stringify(gates)).toBe(true);
-  expect(screenshots.every((s) => s.bytes > 10_000)).toBe(true);
+  for (const shot of screenshots) expect(shot.bytes, shot.file).toBeGreaterThan(10_000);
 });
