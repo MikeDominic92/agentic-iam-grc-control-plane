@@ -2,20 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 
 const chapters = [
   {
-    start: 0, time: '0:00', label: 'What Aegis is',
-    cue: 'Aegis replaces permanent admin accounts with temporary, time-boxed access that requires blast-radius review and expires automatically, one hour by default.',
+    start: 0, time: '0:00', label: 'Blast-radius map',
+    cue: 'Aegis replaces standing admin keys with one-hour access and live blast-radius maps.',
   },
   {
-    start: 9.95, time: '0:10', label: 'Problem & IAM skills',
-    cue: 'Many breaches start with broad admin keys. Built with AWS IAM, Cedar, and Okta policy gating, live blast-radius analysis, and approval-chain engineering.',
+    start: 6.4, time: '0:06', label: 'IAM & Cedar deny',
+    cue: 'When an AI agent asks for wildcard admin rights, AWS IAM and Cedar block it.',
   },
   {
-    start: 17.02, time: '0:17', label: 'Live policy gate',
-    cue: 'Watch it block a wildcard bot and cut seven exposed zones to three.',
+    start: 12.92, time: '0:13', label: '1-hour scoped grant',
+    cue: 'One click scopes a one-hour read-only grant, cutting seven zones to three as a teammate approves.',
   },
   {
-    start: 24.75, time: '0:25', label: 'Signed audit proof',
-    cue: 'And seal signed audit proof. Try Aegis live now. No login.',
+    start: 19.14, time: '0:19', label: 'Tamper-evident proof',
+    cue: 'Every action seals into tamper-evident receipts, verified offline across sixty checks with zero wildcard leaks.',
+  },
+  {
+    start: 26.69, time: '0:27', label: 'Live demo sandbox',
+    cue: 'Try the live demo in your browser, with no login required.',
   },
 ];
 

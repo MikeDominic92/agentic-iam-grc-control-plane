@@ -2762,6 +2762,9 @@ th.num .sort-btn {
   align-items: flex-start;
   gap: 10px;
   padding: 16px 16px 14px 22px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--rule);
 }
 
@@ -3076,11 +3079,14 @@ th.num .sort-btn {
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .popover.lg-popover {
+  .popover.lg-popover,
+  .drawer-head {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: var(--surface);
     border-color: var(--rule-strong);
+  }
+  .popover.lg-popover {
     box-shadow: var(--shadow-pop);
   }
 }
