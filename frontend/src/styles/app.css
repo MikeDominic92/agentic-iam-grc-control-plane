@@ -1028,9 +1028,22 @@ section,
 
 .folio {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
   max-width: 1600px;
+}
+
+.folio > *,
+.card,
+.section,
+.blast-card,
+.blast-stage,
+#bitemporal-replay,
+#cedar-workbench,
+.exec-guide {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .page-head {
@@ -1093,7 +1106,6 @@ section,
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card), var(--rim);
   padding: 18px 20px;
-  min-width: 0;
 }
 
 .card-head {
@@ -1138,10 +1150,18 @@ section,
   color: var(--ink);
 }
 
+/* Resource names, endpoint URLs and receipt hashes can exceed a narrow column. */
+.prose,
+.section-note,
+.notice,
+.gate,
+.verdict {
+  overflow-wrap: anywhere;
+}
+
 .section {
   display: grid;
   gap: 14px;
-  min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -1612,15 +1632,19 @@ section,
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 32px;
-  padding: 0 6px 0 12px;
+  min-height: 32px;
+  height: auto;
+  max-width: 100%;
+  padding-block: 4px;
+  padding-inline: 12px 6px;
   border: 1px solid var(--rule-strong);
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   transition:
     background-color var(--dur) var(--ease),
     border-color var(--dur) var(--ease),
@@ -2324,6 +2348,13 @@ th.num .sort-btn {
 /* Evaluator                                                            */
 /* ------------------------------------------------------------------ */
 
+#evaluator-nav .pill {
+  justify-content: center;
+  padding-inline: 14px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
 .workbench {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -2453,6 +2484,10 @@ th.num .sort-btn {
   color: var(--muted);
   font-size: 12.5px;
   overflow-wrap: anywhere;
+}
+
+.trace summary {
+  min-height: 24px;
 }
 
 .trace li[data-state='skip'] .step-label {
@@ -3141,7 +3176,8 @@ th.num .sort-btn {
 }
 
 @media (max-width: 1240px) {
-  .cmd-label-wide {
+  .cmd-label-wide,
+  .scope-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -3150,7 +3186,8 @@ th.num .sort-btn {
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
   }
-  .cmd-desktop-only {
+  .cmd-desktop-only,
+  .btn-scope {
     width: 38px;
     padding: 0;
   }
@@ -3218,8 +3255,18 @@ th.num .sort-btn {
   .workspace-native {
     min-height: 44px;
   }
-  .btn-icon {
+  .btn-icon,
+  .btn-scope {
     width: 44px;
+  }
+  :is(.exec-guide, .blast-card, #cedar-workbench, #bitemporal-replay, #evaluator-nav)
+    :is(button, a, select, input:not([type='checkbox']):not([type='radio']), textarea, .pill, .btn, summary, [type='range']) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  /* The replay sliders have an inline minimum of zero for flex sizing. */
+  #bitemporal-replay input[type='range'] {
+    min-width: 44px !important;
   }
   .row-link {
     min-width: 44px;
@@ -3262,18 +3309,6 @@ th.num .sort-btn {
   .ledger .hide-sm {
     display: none;
   }
-  .scope-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
-  .btn-scope {
-    width: 44px;
-    padding: 0;
-  }
   .ledger-toolbar {
     padding: 14px 16px;
   }
@@ -3300,12 +3335,6 @@ th.num .sort-btn {
   .theorems {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .risk-track {
-    display: none;
-  }
-  .risk-num {
-    min-width: 0;
-  }
   .ledger th:first-child,
   .ledger td:first-child {
     padding-left: 14px;
@@ -3330,7 +3359,25 @@ th.num .sort-btn {
   }
 }
 
+/* The full rail returns at 961px, leaving less room for the identity column. */
+@media (max-width: 720px), (min-width: 961px) and (max-width: 1100px) {
+  .risk-track {
+    display: none;
+  }
+  .risk-num {
+    min-width: 0;
+  }
+  .ledger-ids th,
+  .ledger-ids td {
+    padding-inline: 8px;
+  }
+}
+
 @media (max-width: 640px) {
+  .canvas {
+    /* Leave room for both rows of the sticky command bar on anchor jumps. */
+    --bar-h: 109px;
+  }
   .cmdbar {
     height: auto;
     flex-wrap: wrap;
@@ -3357,6 +3404,57 @@ th.num .sort-btn {
   }
   .ledger-ids .sub {
     display: none;
+  }
+  /* Keep a full rule visible beside the pinned login, even at 320px. */
+  .heat {
+    --heat-user-column: 45vw;
+  }
+  .heat-user {
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 420px) {
+  .canvas {
+    padding-inline: 12px;
+  }
+  .cmdbar,
+  .cmdbar .cmd-actions {
+    column-gap: 4px;
+  }
+  .cmdbar,
+  .cmdbar .btn-primary,
+  .exec-guide .exec-actions .btn,
+  #evaluator-nav .pill {
+    padding-inline: 8px;
+  }
+  .exec-guide .exec-actions .btn {
+    white-space: normal;
+  }
+  #evaluator-nav .pill,
+  #cedar-workbench .row[role='group'] .btn {
+    flex: auto;
+  }
+  .ledger-ids th,
+  .ledger-ids td {
+    padding-inline: 4px;
+  }
+  .ledger-ids :is(th, td):first-child {
+    padding-left: 8px;
+  }
+  .ledger-ids :is(th, td):last-child {
+    padding-right: 8px;
+  }
+  .ledger-ids .row-link {
+    font-size: 13px;
+  }
+  .ledger-ids .status-pill {
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .ledger-ids .risk-num {
+    font-size: 12px;
   }
 }
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state';
 import { LAYER_LABEL, LAYER_ORDER, statementSource, type LayerId, type PrincipalStatus, type TestTuple } from '../lib/iamEvaluator';
+import { CedarPanel } from '../components/CedarPanel';
 import { CodeBlock, Diff, PolicySplitDiff } from '../components/CodeBlock';
 import { ProvenanceLine } from '../components/Inspector';
 import { PageHeader } from './AccessRiskLedger';
@@ -24,7 +25,7 @@ function IamWorkbenchPanel() {
   const editorId = `iam-editor-${active}`;
 
   return (
-    <section className="card section" aria-labelledby="iam-title" data-testid="iam-workbench">
+    <section className="card section" id="iam-workbench" aria-labelledby="iam-title" data-testid="iam-workbench">
       <div className="section-head">
         <h2 className="section-title" id="iam-title">
           AWS IAM policy evaluation
@@ -228,7 +229,7 @@ function SodPanel() {
   const rows = useMemo(() => (q ? sod.rows.filter((r) => `${r.user.id} ${r.user.login}`.toLowerCase().includes(q)) : sod.rows), [sod.rows, q]);
   const cols = sod.pairs.length;
   return (
-    <section className="card section" aria-labelledby="sod-title" data-testid="sod-workbench">
+    <section className="card section" id="sod-workbench" aria-labelledby="sod-title" data-testid="sod-workbench">
       <div className="section-head">
         <h2 className="section-title" id="sod-title">
           Okta group rules and toxic-pair heatmap
@@ -284,7 +285,13 @@ function SodPanel() {
       </div>
       {rows.length > 0 && cols > 0 && (
         <div className="heat-scroll" role="region" tabIndex={0} aria-label="Separation of duties heatmap, users by rule">
-          <div className="heat" role="table" aria-label="Separation of duties heatmap" style={{ gridTemplateColumns: `minmax(220px, auto) repeat(${cols}, minmax(112px, auto))` }} data-testid="sod-heatmap">
+          <div
+            className="heat"
+            role="table"
+            aria-label="Separation of duties heatmap"
+            style={{ gridTemplateColumns: `var(--heat-user-column, minmax(220px, auto)) repeat(${cols}, minmax(112px, auto))` }}
+            data-testid="sod-heatmap"
+          >
             <div className="heat-row" role="row">
               <div className="heat-head heat-user heat-corner" role="columnheader">
                 User
@@ -326,7 +333,13 @@ export function Evaluator() {
   return (
     <article className="folio" data-testid="view-evaluator">
       <PageHeader title="Policy & SoD Evaluator" fallback="Edit any policy and watch the verdict recompute in your browser." />
+      <nav id="evaluator-nav" className="pills" aria-label="Policy workbenches">
+        <a className="pill" href="#iam-workbench">AWS IAM</a>
+        <a className="pill" href="#cedar-workbench">Cedar Policy</a>
+        <a className="pill" href="#sod-workbench">Okta SoD</a>
+      </nav>
       <IamWorkbenchPanel />
+      <CedarPanel />
       <SodPanel />
     </article>
   );

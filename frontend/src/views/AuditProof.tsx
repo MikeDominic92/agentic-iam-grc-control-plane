@@ -1,5 +1,7 @@
 import { useApp } from '../state';
+import { BitemporalReplay } from '../components/BitemporalReplay';
 import { Claim, ClaimTable } from '../components/Claims';
+import { PageHeader } from './AccessRiskLedger';
 
 const STAGES: Array<{ name: string; body: string; code: string }> = [
   { name: 'Identity graph', body: '25 synthetic principals, 7 of them AI agents, with 60 grants across Okta, Entra ID, AWS IAM, and Drata.', code: 'backend/app/services/identity_graph.py' },
@@ -15,15 +17,13 @@ export function AuditProof() {
   const rows = (receipts?.receipts ?? []).slice().reverse();
   return (
     <article className="folio" data-testid="view-architecture">
-      <header className="page-head">
-        <div className="page-head-text">
-          <h1 className="page-title">Architecture &amp; Audit Proof</h1>
-          <p className="standfirst">
-            <Claim k="eval_pass" /> golden cases pass in CI with a <Claim k="wildcard_escalation_leak_rate" /> wildcard escalation leak rate, and every state change in this browser is a link in a
-            SHA-256 chain you can recompute below.
-          </p>
-        </div>
-      </header>
+      <PageHeader title="Architecture & Audit Proof">
+        <p className="standfirst">
+          <Claim k="eval_pass" /> golden cases pass in CI with a <Claim k="wildcard_escalation_leak_rate" /> wildcard escalation leak rate, and every state change in this browser is a link in a
+          SHA-256 chain you can recompute below.
+        </p>
+      </PageHeader>
+      <BitemporalReplay />
 
       <section className="card section" aria-labelledby="flow-title">
         <div className="section-head">

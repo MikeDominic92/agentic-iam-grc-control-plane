@@ -1,6 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../state';
+import { WILDCARD_IDENTITY_POLICY } from '../lib/iamEvaluator';
 import { posture, ruleTallies, inSegment, SEGMENT_LABEL, type Posture, type Segment } from '../lib/posture';
+import { BlastRadiusGraph } from '../components/BlastRadiusGraph';
+import { ExecutiveGuide } from '../components/ExecutiveGuide';
 import { IconAgent, IconArchive, IconChain, IconHuman, IconScope, IconShield, IconSort } from '../components/Glyphs';
 import { Avatar, RiskMeter } from '../components/IdentityBits';
 
@@ -13,8 +16,8 @@ export function Standfirst({ fallback }: { fallback: string }) {
   );
 }
 
-/** Shared page header: title, the workspace headline, and optional right-side meta. */
-export function PageHeader({ title, fallback, meta }: { title: string; fallback: string; meta?: ReactNode }) {
+/** Use the workspace headline unless the view supplies its own introduction. */
+export function PageHeader({ title, fallback, meta, children }: { title: string; fallback?: string; meta?: ReactNode; children?: ReactNode }) {
   const { profile } = useApp();
   return (
     <header className="page-head">
@@ -25,7 +28,7 @@ export function PageHeader({ title, fallback, meta }: { title: string; fallback:
           <span>{title}</span>
         </div>
         <h1 className="page-title">{title}</h1>
-        <Standfirst fallback={fallback} />
+        {children ?? (fallback && <Standfirst fallback={fallback} />)}
       </div>
       {meta && <div className="page-meta">{meta}</div>}
     </header>
@@ -426,10 +429,32 @@ function RiskLedger({ segment, onSegment, counts }: { segment: Segment; onSegmen
   );
 }
 
+function focusGraph() {
+  const section = document.getElementById('blast-radius-section');
+  if (!section) return;
+  section.tabIndex = -1;
+  section.focus({ preventScroll: true });
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  section.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+}
+
 export function AccessRiskLedger() {
-  const { identities, signingAlg } = useApp();
+  const { identities, signingAlg, focus, updateIam, goTo, inspect, say } = useApp();
   const [segment, setSegment] = useState<Segment>('all');
+  const [graphId, setGraphId] = useState(focus.identityId);
+  useEffect(() => setGraphId(focus.identityId), [focus.identityId]);
   const p = useMemo(() => (identities ? posture(identities) : null), [identities]);
+
+  function blockWildcard() {
+    updateIam((w) => ({
+      ...w,
+      layers: { ...w.layers, identity: { ...w.layers.identity, enabled: true, text: WILDCARD_IDENTITY_POLICY } },
+      tuple: { ...w.tuple, durationHours: '1' },
+    }));
+    goTo('evaluator');
+    inspect({ kind: 'evaluation' });
+    say('Loaded *:* into the provisioning agent identity policy. Verdict EXPLICIT_DENY by SOD-001; a 1 hour scoped grant was synthesized.');
+  }
 
   if (!identities || !p) return <p className="notice">Opening the access ledger.</p>;
 
@@ -445,6 +470,7 @@ export function AccessRiskLedger() {
           </span>
         }
       />
+      <ExecutiveGuide onFocusGraph={focusGraph} onBlockWildcard={blockWildcard} onOpenReplay={() => goTo('architecture')} />
       <div className="telemetry" data-testid="posture-strip">
         <ExposureCard p={p} onSegment={setSegment} />
         <IdentityCard p={p} />
@@ -452,6 +478,7 @@ export function AccessRiskLedger() {
         <EvidenceCard signingAlg={signingAlg} />
       </div>
       <RiskLedger segment={segment} onSegment={setSegment} counts={p.segments} />
+      <BlastRadiusGraph selectedIdentityId={graphId} onSelectIdentity={setGraphId} />
     </article>
   );
 }

@@ -1,9 +1,8 @@
 # DESIGN.md: Cloud IAM and Agentic JIT Control Plane
 
-AegisJIT is an operator console for identity risk: who holds what, which AI agents hold too much, which
-guardrails refused what, and whether the evidence chain still verifies. The first screen answers those four
-questions as live telemetry and puts the identity risk ledger directly underneath, above the fold. Rule text,
-proofs, and counterexamples live one click away in the Inspector drawer, never as paragraphs on the canvas.
+AegisJIT shows who holds access, which AI agents hold too much, why guardrails refused requests, and
+whether the evidence chain still verifies. The Access Risk Ledger opens with a short guide and four live
+cards. Select a guardrail to read its rule, proof, and counterexample in the Inspector.
 
 Token source of truth: `tokens.json` (W3C DTCG 2025.10), mirrored one to one into
 `frontend/src/styles/tokens.css`.
@@ -87,6 +86,7 @@ purple, no violet, no gradients on text, no glow.
 |                   |                              [Verify Chain] [Export Signed ZIP] [..] |
 | Workspace profile +----------------------------------------------------------------------+
 | [Agentic IGA   v] |  Access Risk Ledger                         profile headline         |
+|                   |  [1. Blast Radius] [2. Block *:*] [3. Replay (L, K)]     [30s guide] |
 |                   |  +-----------+ +-----------+ +-----------------+ +----------------+  |
 | Access Risk    25 |  | Exposure  | | 25 ids    | | 6/6 invariants  | | 11/11 receipts |  |
 | JIT Approval    3 |  |  gauge 54 | | split bar | | SOD-001 .. 006  | | Ed25519  [ZIP] |  |
@@ -96,7 +96,7 @@ purple, no violet, no gradients on text, no glow.
 |                   |  | avatar  name        status  grants  *:*   risk meter  [Inspect]|  |
 | +---------------+ |  | ...                                                            |  |
 | | VERIFIED      | |  +----------------------------------------------------------------+  |
-| | 11 links      | |                                                                      |
+| | 11 links      | |  Blast Radius     Owner -> Principal -> Grants -> Targets and SoD    |
 | | Ed25519       | |                                         Inspector drawer slides over |
 +-------------------+----------------------------------------------------------------------+
 ```
@@ -107,22 +107,30 @@ purple, no violet, no gradients on text, no glow.
    dot, link count, head hash, and signing algorithm. Collapsible to a 68px icon rail.
 2. **Sticky command bar, 60px.** `/` focuses the filter. Primary cobalt CTA `Block Wildcard *:* -> Scope 1h
    JIT`, secondary `Verify Chain` and `Export Signed ZIP`, the utilities popover, and the theme toggle.
-3. **Posture telemetry strip.** Four cards in one row at 1440px, two by two at tablet, stacked on phones:
-   exposure gauge, identity split bar, guardrail chips, evidence chain. Every number is computed from the
-   loaded workspace; nothing is decorative.
+3. **Executive guide and posture.** The guide below the header can focus Blast Radius, load the
+   wildcard example in the evaluator, or open audit replay. The separate posture strip displays exposure,
+   identities, guardrails, and evidence in four columns above 1360px, two above 720px, and one below.
 4. **Guardrail chips replace theorem paragraphs.** `SOD-001` to `SOD-006` render as compact chips with a
    live count (`3 blocked`, `2 drift`, or `holds`). Selecting one opens the formal statement, counterexample,
    and framework references in the Inspector.
-5. **Risk ledger above the fold.** Filter pills with counts, sortable columns (`aria-sort`), principal badge
-   (human or agent), status pill, grant count, crimson wildcard chip, horizontal risk meter, and an
-   `Inspect & Scope` action that opens the least-privilege diff.
-6. **Inspector drawer.** Slide-over from the right, 600px. Glass header, matte body.
-7. **Honest footer.** Plain text: runs locally in your browser, synthetic seed 20261207, state persists in
+5. **Risk ledger and Blast Radius.** The sortable ledger follows the four cards. At 1440x900 the first
+   identity row fits above the fold. Filter by segment or use `Inspect & Scope` to review the policy diff.
+   Below the ledger, follow a principal's grants to targets and SoD checks or simulate a 1h scope to
+   compare reach and risk.
+6. **Policy & SoD Evaluator.** Jump pills lead to AWS IAM, Cedar Policy, and Okta SoD in that order.
+   Cedar can reuse the IAM test request and compare verdicts.
+7. **Architecture & Audit Proof.** Bitemporal replay follows the header. Valid time (L) selects access
+   at a point in time. Ledger sequence (K) limits the receipts used as proof. Control flow, verified
+   claims, and the full receipt chain follow.
+8. **Inspector drawer.** Slide-over from the right, 600px. Glass header, matte body.
+9. **Honest footer.** Plain text: runs locally in your browser, synthetic seed 20261207, state persists in
    this browser profile until reset or evicted, full FastAPI and PostgreSQL 16 stack in the repo.
 
-Desktop uses a `100dvh` app shell: the sidebar is pinned at viewport height and the command bar is sticky.
-At `960px` and below the sidebar becomes a slide-over drawer opened from the command bar, every interactive
-target grows to at least 44 by 44px, and the ledger collapses to stacked rows.
+The desktop sidebar fills the viewport height and the command bar stays pinned. At 960px and below,
+the sidebar becomes a drawer and the ledger keeps identity, status, risk, and Inspect. Pills wrap and
+grow from a 32px minimum height to at least 44px. At 640px and below, the filter moves to a second
+row. Wide graphs and tables scroll within their panels. On phones, Okta logins wrap to keep at least
+one rule visible beside each user.
 
 ## 4. Material, depth, and geometry
 
@@ -130,10 +138,9 @@ target grows to at least 44 by 44px, and the ledger collapses to stacked rows.
   (`0 1px 2px` and `0 8px 24px -12px`, both slate at low alpha). Dark mode replaces drop shadow with an
   `inset 0 1px 0 rgba(255,255,255,0.05)` rim highlight.
 - **Controls.** `8px` radius, `--edge` boundary on inputs, pills at full radius for filters, counts, and status.
-- **Glass is chrome only.** The command bar, drawer header, and utilities popover use
-  `backdrop-filter: blur(16px) saturate(160%)` over a high-alpha tint. Cards, tables, editors, diffs, and
-  prose are always matte. Under `prefers-reduced-transparency: reduce`, `prefers-contrast: more`, or without
-  `backdrop-filter`, glass becomes an opaque `--surface`.
+- **Glass is limited to overlays.** The command bar and all content inside `main` stay matte. The drawer
+  header and utilities popover use glass. They switch to an opaque `--surface` for
+  `prefers-reduced-transparency: reduce`, `prefers-contrast: more`, or browsers without `backdrop-filter`.
 - **Visualizations.** The exposure gauge is a 270 degree SVG arc; the identity split, risk meters, and
   heatmap use flat fills from the status hues. Color is never the only channel: every arc, bar, and cell also
   carries a number or word.
@@ -144,7 +151,7 @@ target grows to at least 44 by 44px, and the ledger collapses to stacked rows.
   `border-color`, `color`, `box-shadow`, `opacity`, `translate`. Never `transition: all`.
 - Drawer slide-over and popover open use the same curve. View switches are instant.
 - Hover styles live inside `@media (hover: hover) and (pointer: fine)`. `:active` sinks 1px.
-- `prefers-reduced-motion: reduce` sets every duration to zero; state changes still happen.
+- `prefers-reduced-motion: reduce` sets durations to zero and moves focus to Blast Radius without smooth scrolling.
 
 ## 6. Accessibility floor
 
@@ -153,4 +160,8 @@ target grows to at least 44 by 44px, and the ledger collapses to stacked rows.
 - Sortable headers are buttons inside `th[aria-sort]`. Filter pills are `aria-pressed` toggles.
 - Verdict regions use `aria-live="polite"`; parse failures render `role="alert"`.
 - The sticky command bar never covers a focused element (`scroll-margin-top`).
-- Zero horizontal overflow at 360x800, 390x844, and 1440x900 in both themes.
+- The nine-device matrix requires zero horizontal page overflow from 320px to 1920px in both Light and Dark.
+
+| Phones | Tablet | Desktop |
+| :--- | :--- | :--- |
+| 320x728, 360x800, 390x844, 430x932 | 768x1024 | 1024x768, 1280x800, 1440x900, 1920x1080 |
