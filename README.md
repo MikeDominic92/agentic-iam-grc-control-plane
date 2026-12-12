@@ -1,13 +1,22 @@
-# AegisJIT
+# Aegis (AegisJIT)
 
-AegisJIT blocks wildcard and toxic access grants before a human can approve them, proved by `60/60` golden evals and a `0.00%` wildcard escalation leak rate.
+Blocks risky admin requests from employees and AI agents, with 1-hour teammate-approved access.
+
+**[▶ Live Demo (No Login)](https://aegisjit-flagship-26.netlify.app)** · **[▶ 30-sec video](https://aegisjit-flagship-26.netlify.app/#pitch)** · [30-Second Browser Test](#30-second-browser-test) · [3-Minute Local Verification](#3-minute-local-verification) · [Architecture](docs/ARCHITECTURE.md)
+
+[![Watch Aegis 30-second elevator pitch walkthrough](frontend/public/media/aegisjit-elevator-30s-poster.webp)](https://aegisjit-flagship-26.netlify.app/#pitch)
+
+| For Hiring Managers | Summary |
+| :--- | :--- |
+| **Problem Solved** | Replaces permanent admin accounts and wildcard (`*:*`) keys with temporary, time-boxed access that requires blast-radius review and expires automatically (1-hour default, 4-hour policy ceiling). |
+| **Technical Skills Proven** | Zero-Trust JIT IAM, deterministic AWS IAM + Cedar + Okta SoD policy gating, live blast-radius graph analysis, bitemporal `(L, K)` audit replay, and SHA-256 cryptographic approval-chain engineering. |
+| **Verified Test Proof** | `60/60` golden evals passed, `0.00%` wildcard escalation leak rate (`0` wildcard admin grants leaked across `60` test cases), `100.00%` policy/crosswalk/connector/schema accuracy, `0.9683` Brier skill score ([`claims.json`](claims.json)). |
+| **Live Code Map** | [AWS IAM Evaluator](frontend/src/lib/iamEvaluator.ts) · [Cedar Engine](frontend/src/lib/cedarEvaluator.ts) · [Blast-Radius Graph](frontend/src/lib/blastRadius.ts) · [Bitemporal Replay](frontend/src/lib/bitemporalReplay.ts) · [FastAPI Guardrails](backend/app/guardrails/agentic_policy.py) |
 
 [![CI](https://img.shields.io/github/actions/workflow/status/MikeDominic92/agentic-iam-grc-control-plane/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/MikeDominic92/agentic-iam-grc-control-plane/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1B4BD6?style=flat-square)](LICENSE)
 [![Golden evals: 60/60](https://img.shields.io/badge/golden%20evals-60%2F60-067647?style=flat-square)](golden/results.json)
 [![Live demo](https://img.shields.io/website?url=https%3A%2F%2Faegisjit-flagship-26.netlify.app&style=flat-square&label=live%20demo)](https://aegisjit-flagship-26.netlify.app)
-
-[Live Browser Demo](https://aegisjit-flagship-26.netlify.app) · [30-Second Browser Test](#30-second-browser-test) · [3-Minute Local Verification](#3-minute-local-verification) · [Architecture](docs/ARCHITECTURE.md) · [Engineering Decisions](#engineering-decisions-and-tradeoffs)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/arch-dark.png">

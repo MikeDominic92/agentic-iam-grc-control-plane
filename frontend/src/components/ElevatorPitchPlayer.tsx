@@ -2,9 +2,9 @@ import { useRef, useState } from 'react';
 
 const chapters = [
   { start: 0, time: '0:00', label: 'What Aegis is' },
-  { start: 5.1, time: '0:05', label: 'The access problem' },
-  { start: 13.0, time: '0:13', label: 'How Aegis solves it' },
-  { start: 24.3, time: '0:24', label: 'Signed audit proof' },
+  { start: 9.95, time: '0:10', label: 'Problem & IAM skills' },
+  { start: 17.02, time: '0:17', label: 'Live policy gate' },
+  { start: 24.75, time: '0:25', label: 'Signed audit proof' },
 ];
 
 export function ElevatorPitchPlayer() {
@@ -41,7 +41,7 @@ export function ElevatorPitchPlayer() {
         </div>
         <details className="lp-pitch-transcript">
           <summary className="lp-disclosure-btn">Read full 30-second transcript</summary>
-          <p>This is Aegis, a security gatekeeper for employees and AI agents. Many breaches start with broad admin keys. An AI bot requests full access, or old permissions stay open for weeks. Aegis blocks risky requests automatically, narrows access to one task, requires teammate approval, and expires automatically, one hour by default. Every decision seals a signed audit record. Try Aegis live now. No login.</p>
+          <p>Aegis replaces permanent admin accounts with temporary, time-boxed access that requires blast-radius review and expires automatically, one hour by default. Many breaches start with broad admin keys. Built with AWS IAM, Cedar, and Okta policy gating, live blast-radius analysis, and approval-chain engineering. Watch it block a wildcard bot, cut seven exposed zones to three, and seal signed audit proof. Try Aegis live now. No login.</p>
         </details>
       </div>
     </section>

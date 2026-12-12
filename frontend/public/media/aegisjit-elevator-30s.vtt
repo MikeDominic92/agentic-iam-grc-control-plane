@@ -1,13 +1,13 @@
 WEBVTT
 
-00:00:00.250 --> 00:00:04.650
-This is Aegis, a security gatekeeper for employees and AI agents.
+00:00:00.200 --> 00:00:09.280
+Aegis replaces permanent admin accounts with temporary, time-boxed access that requires blast-radius review and expires automatically, one hour by default.
 
-00:00:05.130 --> 00:00:12.400
-Many breaches start with broad admin keys. An AI bot requests full access, or old permissions stay open for weeks.
+00:00:09.950 --> 00:00:16.650
+Many breaches start with broad admin keys. Built with AWS IAM, Cedar, and Okta policy gating, live blast-radius analysis, and approval-chain engineering.
 
-00:00:13.060 --> 00:00:23.680
-Aegis blocks risky requests automatically, narrows access to one task, requires teammate approval, and expires automatically, one hour by default.
+00:00:17.020 --> 00:00:24.450
+Watch it block a wildcard bot and cut seven exposed zones to three.
 
-00:00:24.330 --> 00:00:29.600
-Every decision seals a signed audit record. Try Aegis live now. No login.
+00:00:24.750 --> 00:00:29.300
+And seal signed audit proof. Try Aegis live now. No login.
