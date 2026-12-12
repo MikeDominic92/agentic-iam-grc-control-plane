@@ -284,7 +284,7 @@ export interface UtilityProps {
   resetBusy: boolean;
 }
 
-const HUB_URL = 'https://6b1a2570c74087c2aa3ba576--mikedominic-portfolio-26.netlify.app/';
+const HUB_URL = 'https://mikedominic-portfolio-26.netlify.app';
 
 export function UtilityMenu(u: UtilityProps) {
   const [open, setOpen] = useState(false);

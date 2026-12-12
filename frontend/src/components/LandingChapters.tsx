@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { mockApi } from '../api/mockEngine';
-import { DEFAULT_PROFILE, SEED } from '../api/seedData';
+import { DEFAULT_PROFILE } from '../api/seedData';
 import type { IdentitiesResponse, ReceiptsVerifyResponse } from '../api/types';
 import { buildBitemporalMilestones, evaluateBitemporalSlice } from '../lib/bitemporalReplay';
 import { THEOREMS, proofFor } from '../lib/guardrails';
@@ -25,7 +25,7 @@ function RuleExplorer({ identities }: { identities: IdentitiesResponse }) {
         <h3>{active.title}</h3>
         <p>{active.statement}</p>
         <div className="lp-rule-proof">
-          <strong>Workspace proof · Seed {SEED}</strong>
+          <strong>Workspace proof · Live rules</strong>
           <p>{proof.text}</p>
         </div>
         <span>Mapped controls · {active.refs.join(', ')}</span>
@@ -44,21 +44,22 @@ function Replay({ identities, chain }: { identities: IdentitiesResponse; chain: 
   return (
     <div className="lp-chapter-stage lp-replay">
       <label>
-        <span>Valid time (L)</span><time>{milestone.iso}</time>
-        <input type="range" aria-label="Valid time (L)" min={0} max={milestones.length - 1} value={valid}
+        <span>Past access date</span><time>{milestone.iso}</time>
+        <input type="range" aria-label="Past access date" min={0} max={milestones.length - 1} value={valid}
           aria-valuetext={milestone.label} onChange={(e) => setValid(e.target.valueAsNumber)} />
-        <span>{milestone.label}</span>
+        <span>Who held access on this date</span>
       </label>
       <label>
-        <span>Ledger sequence (K)</span><span>{knowledge} / {chain.count}</span>
-        <input type="range" aria-label="Ledger sequence (K)" min={0} max={chain.count} value={knowledge}
+        <span>Audit ledger step</span><span>{knowledge} / {chain.count}</span>
+        <input type="range" aria-label="Audit ledger step" min={0} max={chain.count} value={knowledge}
           onChange={(e) => setKnowledge(e.target.valueAsNumber)} />
+        <span>What the audit log had recorded</span>
       </label>
       <div className="lp-snapshot" aria-live="polite">
         <div className="lp-blast-metrics">
-          <div>Active grants at L<strong>{snapshot.activeGrantsAtL}</strong></div>
-          <div>Terminated blind spots<strong data-tone={snapshot.blindSpots ? 'locked' : undefined}>{snapshot.blindSpots}</strong></div>
-          <div>Chain state at K<strong data-tone={snapshot.chainValidAtK ? 'scoped' : 'locked'}>{snapshot.chainValidAtK ? 'Verified' : 'Broken'}</strong></div>
+          <div>Active grants on date<strong>{snapshot.activeGrantsAtL}</strong></div>
+          <div>Unrevoked leaver gaps<strong data-tone={snapshot.blindSpots ? 'locked' : undefined}>{snapshot.blindSpots}</strong></div>
+          <div>Audit chain status<strong data-tone={snapshot.chainValidAtK ? 'scoped' : 'locked'}>{snapshot.chainValidAtK ? 'Verified' : 'Broken'}</strong></div>
         </div>
         <div className="lp-narrative">
           <p>{snapshot.narrative}</p>
@@ -66,7 +67,7 @@ function Replay({ identities, chain }: { identities: IdentitiesResponse; chain: 
             <h3>{discrepancy.title}</h3>
             <p>{discrepancy.detail}</p>
           </>}
-          <span>Head at K · <code>{snapshot.headHashAtK.slice(0, 16)}</code></span>
+          <span>Ledger hash at step {knowledge} · <code>{snapshot.headHashAtK.slice(0, 16)}</code></span>
         </div>
       </div>
     </div>
@@ -179,14 +180,14 @@ export function LandingChapters() {
         <article className="lp-chapter lp-chapter--reverse">
           <div className="lp-chapter-copy">
             <h2>Prove what access existed and when you knew.</h2>
-            <p>Auditors ask two separate questions: who held live access on a past date, and what evidence existed when the review closed. Scrub valid time L and ledger sequence K independently to surface orphaned leaver grants.</p>
+            <p>Auditors ask two separate questions: who held live access on a past date, and what the audit log knew when the review closed. Scrub the access date and audit ledger step independently to catch orphaned leaver access.</p>
           </div>
           <Replay identities={identities} chain={chain} />
         </article>
         <article id="audit-chain" className="lp-chapter">
           <div className="lp-chapter-copy">
-            <h2>Export signed OSCAL bundles that verify offline.</h2>
-            <p>Every approval, refusal, and policy change chains into a SHA-256 hash ledger starting from sixty-four zeroes. Export a signed ZIP containing an OSCAL assessment and standalone verify.html that any auditor can validate offline.</p>
+            <h2>Export signed audit bundles that verify offline.</h2>
+            <p>Every approval, refusal, and policy change chains into a SHA-256 hash ledger starting from sixty-four zeroes. Export a signed ZIP with standalone verify.html and machine-readable compliance records that any auditor can verify offline.</p>
           </div>
           <ChainVerifier requests={identities.jit_requests} chain={chain} recompute={() => setChain(mockApi.verifyReceipts())} />
         </article>

@@ -14,6 +14,9 @@ export type PrincipalReplayRow = {
   displayName: string;
   principalType: PrincipalType;
   statusAtL: IdentityStatus;
+  terminatedAt: string | null;
+  /** First revocation step, or the departure notice if that is the only evidence. */
+  recordedSeq: number | null;
   activeGrantCount: number;
   wildcardCount: number;
   jitActiveCount: number;
@@ -110,7 +113,6 @@ export function buildBitemporalMilestones(identities: IdentitiesResponse): Bitem
 function readLedger(receipts: Receipt[], knowledgeSeq: number) {
   const k = Math.min(receipts.length, Math.max(0, Math.trunc(knowledgeSeq) || 0));
   const receiptsAtK = receipts.slice(0, k);
-  const subjectsAtK = new Set<string>();
   const approvalsAtK = new Set<string>();
   let headHashAtK = GENESIS_HASH;
   let chainValidAtK = receiptsAtK.length === k;
@@ -127,10 +129,14 @@ function readLedger(receipts: Receipt[], knowledgeSeq: number) {
       chainValidAtK = false;
     }
     headHashAtK = typeof receipt_hash === 'string' ? receipt_hash : '';
-    subjectsAtK.add(receipt.subject_id);
     if (receipt.event_type === 'jit.approve' && receipt.seq <= k) approvalsAtK.add(receipt.subject_id);
   }
-  return { k, receiptsAtK, headHashAtK, chainValidAtK, subjectsAtK, approvalsAtK };
+  return { k, receiptsAtK, headHashAtK, chainValidAtK, approvalsAtK };
+}
+
+// A request evaluation or an HR notice alone does not prove that access was removed.
+function isRevocation(receipt: Receipt) {
+  return /(?:^|[._:-])(?:revoked?|revocation|deprovision(?:ed)?|offboarded)$/i.test(receipt.event_type);
 }
 
 /** L controls access and employment status. K limits the evidence available to the auditor. */
@@ -142,7 +148,10 @@ export function evaluateBitemporalSlice(
 ): BitemporalSnapshot {
   const validTime = Date.parse(validTimeIso);
   const milestone = buildBitemporalMilestones(identities).find((m) => Date.parse(m.iso) === validTime);
-  const { k, receiptsAtK, headHashAtK, chainValidAtK, subjectsAtK, approvalsAtK } = readLedger(receipts, knowledgeSeq);
+  const { k, receiptsAtK, headHashAtK, chainValidAtK, approvalsAtK } = readLedger(receipts, knowledgeSeq);
+  const leaverEvents = receipts.filter((receipt) =>
+    isRevocation(receipt) || /(?:^|[._:-])(?:leaver|terminated?|termination)(?:$|[._:-])/i.test(receipt.event_type),
+  );
   const discrepancies: BitemporalDiscrepancy[] = [];
   let activeGrantsAtL = 0;
   let wildcardGrantsAtL = 0;
@@ -155,21 +164,41 @@ export function evaluateBitemporalSlice(
     activeGrantsAtL += active.length;
     wildcardGrantsAtL += wildcardCount;
 
-    const terminatedAt = TERMINATED_AT.get(identity.id);
+    const terminatedAt = TERMINATED_AT.get(identity.id) ?? null;
     let statusAtL = identity.status;
     if (terminatedAt) statusAtL = validTime >= Date.parse(terminatedAt) ? 'terminated' : 'active';
-    const blindSpot = statusAtL === 'terminated' && active.length > 0;
+    const matches = leaverEvents.filter(({ subject_id }) =>
+      subject_id === identity.id || identity.entitlements.some((grant) => grant.id === subject_id),
+    );
+    const recordedSeq = matches.find(isRevocation)?.seq ?? matches[0]?.seq ?? null;
+    const known = matches.filter((receipt) => receiptsAtK[receipt.seq - 1] === receipt);
+    const revocations = recordedSeq === null || recordedSeq > k
+      ? []
+      : known.filter(isRevocation);
+    // A principal revocation covers grants held at that instant. A grant receipt
+    // covers just that grant. Neither can erase access on an earlier date.
+    const unrevoked = active.filter((grant) => !revocations.some((receipt) => {
+      const revokedAt = Date.parse(receipt.created_at);
+      return (receipt.subject_id === identity.id || receipt.subject_id === grant.id)
+        && Date.parse(grant.granted_at) <= revokedAt && revokedAt <= validTime;
+    }));
+    const blindSpot = statusAtL === 'terminated' && unrevoked.length > 0;
     let blindSpotReason = null;
     if (blindSpot) {
       blindSpots++;
-      const known = active.filter((grant) => subjectsAtK.has(grant.id)).length;
-      const since = terminatedAt ? ` since ${terminatedAt.slice(0, 10)}` : '';
-      blindSpotReason = `HRIS lists ${identity.display_name} as terminated${since}. ` +
-        `At L=${validTimeIso}, the account still holds ${active.length} active grant${active.length === 1 ? '' : 's'}.`;
+      const termination = terminatedAt ? `Employment ended at ${terminatedAt}.` : 'The termination date is unknown.';
+      const first = revocations[0];
+      const evidence = first
+        ? `The ledger through step ${k} shows a revocation at step ${first.seq} (${first.created_at}).`
+        : known.length
+          ? `The ledger through step ${k} shows the departure at step ${known[0].seq} but no revocation.`
+          : `The ledger through step ${k} shows no revocation.`;
+      blindSpotReason = `${termination} At ${validTimeIso}, ${unrevoked.length} ` +
+        `${unrevoked.length === 1 ? 'grant remained' : 'grants remained'} unrevoked.`;
       discrepancies.push({
         id: `termination-${identity.id}`,
         title: `${identity.display_name} retains access after termination`,
-        detail: `${blindSpotReason} Receipts through K=${k} reference ${known} of those grants by ID.`,
+        detail: `${blindSpotReason} ${evidence}`,
         severity: 'critical',
       });
     }
@@ -179,6 +208,8 @@ export function evaluateBitemporalSlice(
       displayName: identity.display_name,
       principalType: identity.principal_type,
       statusAtL,
+      terminatedAt,
+      recordedSeq,
       activeGrantCount: active.length,
       wildcardCount,
       jitActiveCount: 0,
@@ -213,8 +244,8 @@ export function evaluateBitemporalSlice(
       discrepancies.push({
         id: `approval-${request.id}`,
         title: `Missing JIT approval receipt for ${request.id}`,
-        detail: `At L=${validTimeIso}, ${request.id} for ${request.requester_name} is ${expired ? 'expired' : 'active'}. ` +
-          `The ledger through K=${k} has no matching approval receipt.`,
+        detail: `At ${validTimeIso}, ${request.id} for ${request.requester_name} is ${expired ? 'expired' : 'active'}. ` +
+          `The ledger through step ${k} has no matching approval receipt.`,
         severity: 'high',
       });
     }
@@ -224,10 +255,10 @@ export function evaluateBitemporalSlice(
   const coverage = approvals
     ? ` Receipts cover ${approvals - missingApprovals} of ${approvals} JIT approval${approvals === 1 ? '' : 's'}.`
     : '';
-  const chain = chainValidAtK ? 'the receipt chain links back to genesis' : 'the receipt chain has a broken link';
-  const narrative = `At L=${validTimeIso}, ${blindSpots} terminated ` +
-    `${blindSpots === 1 ? 'principal retains' : 'principals retain'} access. ` +
-    `At K=${k}, ${k === 0 ? 'the ledger is empty' : chain}.${coverage}`;
+  const chain = chainValidAtK ? 'every receipt links back to the start' : 'the receipt chain has a broken link';
+  const narrative = `At ${validTimeIso}, ${blindSpots} ` +
+    `${blindSpots === 1 ? 'former employee' : 'former employees'} still had access. ` +
+    `At step ${k}, ${k === 0 ? 'the ledger is empty' : chain}.${coverage}`;
   return {
     validTimeIso,
     validLabel: milestone?.label ?? validTimeIso,

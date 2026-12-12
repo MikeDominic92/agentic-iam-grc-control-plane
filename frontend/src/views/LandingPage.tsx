@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PROFILES, SEED } from '../api/seedData';
+import { PROFILES } from '../api/seedData';
 import { CLAIMS, Claim, ClaimTable } from '../components/Claims';
 import { ElevatorPitchPlayer } from '../components/ElevatorPitchPlayer';
 import { IconArrow, IconMoon, IconPlay, IconSun, VaultEmblem } from '../components/Glyphs';
@@ -9,17 +9,17 @@ import { followRoute } from '../lib/router';
 import type { Theme } from '../lib/url';
 
 const ledger = [
-  ['wildcard_escalation_leak_rate', 'Wildcard escalation leak rate'],
-  ['eval_pass', 'Golden evals passed'],
-  ['policy_accuracy', 'Policy decision accuracy'],
-  ['crosswalk_exact_match', 'Crosswalk exact match'],
-  ['brier_skill_score', 'Risk calibration skill score'],
+  ['eval_pass', 'Verified'],
+  ['wildcard_escalation_leak_rate', 'Wildcard Leak'],
+  ['policy_accuracy', 'Policy accuracy'],
+  ['crosswalk_exact_match', 'Control mapping match'],
+  ['brier_skill_score', 'Policy risk calibration (30 cases)'],
 ];
 
 const steps = [
-  ['Evaluate every policy layer', 'Parse AWS IAM boundaries, SCPs, Cedar rules, and Okta SoD matrices on every edit before a grant enters the queue.'],
-  ['Scope privileges and bound time', 'Synthesize concrete read actions in place of wildcards, enforce peer human approval, and schedule automatic expiry within four hours.'],
-  ['Seal tamper-evident proof', 'Append a SHA-256 receipt linked to the prior hash and package OSCAL evidence mapped across six compliance frameworks.'],
+  ['Evaluate every access rule', 'Check AWS IAM boundaries, cloud guardrails, Cedar policies, and separation-of-duties rules on every edit before a grant enters the queue.'],
+  ['Scope privileges and bound time', 'Replace wildcard permissions with concrete read actions, require independent teammate approval, and auto-expire grants within four hours.'],
+  ['Seal tamper-evident proof', 'Append a SHA-256 receipt linked to the prior hash and package signed audit bundles mapped across six compliance frameworks.'],
 ];
 
 type PageProps = { theme: Theme; onTheme: () => void };
@@ -61,15 +61,15 @@ function ProofLedger() {
   return (
     <section id="proof" className="lp-band lp-proof">
       <div className="lp-container">
-        <h2>Measured against {cases === '60' ? 'sixty' : cases} adversarial test cases.</h2>
-        <p>Every figure reads directly from claims.json, compiled from the deterministic golden suite in this repository.</p>
+        <h2>How the access rules performed.</h2>
+        <p>Measured on the {cases}-case adversarial evaluation suite in this repository (Wilson 95% CI 94.0% to 100%).</p>
         <div className="lp-ledger-strip">
           {ledger.map(([key, label]) => (
             <div key={key}><Claim k={key} /><span>{label}</span></div>
           ))}
         </div>
         <details className="lp-claims-more">
-          <summary className="lp-disclosure-btn">Inspect all nine verified claims from {CLAIMS.source}</summary>
+          <summary className="lp-disclosure-btn">Inspect all nine verified benchmark claims</summary>
           <ClaimTable />
         </details>
       </div>
@@ -126,7 +126,7 @@ export function LandingPage({ theme, onTheme }: PageProps) {
           <div className="lp-container">
             <div className="lp-hero-head">
               <h1 className="lp-h1">Stop employees and AI bots from getting full admin keys.</h1>
-              <p className="lp-hero-sub">Grant 1-hour teammate-approved access with tamper-proof audit records.</p>
+              <p className="lp-hero-sub">Grant 1-hour teammate-approved access with tamper-evident SHA-256 audit receipts.</p>
               <div className="lp-hero-cta">
                 <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-hero-cta">Open live console<IconArrow /></a>
                 <a href="#pitch" className="lp-btn lp-btn-lg" data-testid="lp-hero-pitch-cta"><IconPlay />Watch 30s pitch</a>
@@ -135,7 +135,7 @@ export function LandingPage({ theme, onTheme }: PageProps) {
                 <a href="#workbench" onClick={() => setMode('iam')}>AWS IAM</a>
                 <a href="#workbench" onClick={() => setMode('cedar')}>Cedar</a>
                 <a href="/console?tab=evaluator" onClick={followRoute}>Okta</a>
-                <a href="#audit-chain">OSCAL</a>
+                <a href="#audit-chain">Audit proof</a>
               </nav>
             </div>
             <LandingWorkbench mode={mode} onMode={setMode} />
@@ -149,7 +149,7 @@ export function LandingPage({ theme, onTheme }: PageProps) {
         <section className="lp-closing">
           <div className="lp-container">
             <h2>Inspect the full control plane in your browser.</h2>
-            <p>Runs locally on synthetic seed {SEED} with zero accounts, zero API keys, and zero external requests.</p>
+            <p>Runs locally in your browser with zero accounts, zero API keys, and zero external requests.</p>
             <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-closing-cta">Open Aegis console</a>
           </div>
         </section>
@@ -157,11 +157,13 @@ export function LandingPage({ theme, onTheme }: PageProps) {
       <footer className="lp-footer">
         <div className="lp-container">
           <span className="lp-wordmark">Aegis</span>
-          <p>Runs locally in your browser. Synthetic seed {SEED}. Full FastAPI and PostgreSQL 16 stack in this repository.</p>
+          <p>Built by <a href="https://mikedominic-portfolio-26.netlify.app" target="_blank" rel="noopener noreferrer">Michael Hoang</a> · Sample data workspace · FastAPI and PostgreSQL 16 stack in repository.</p>
           <nav aria-label="Console links">
             <a href="/console" onClick={followRoute}>Console</a>
             <a href="/console?tab=evaluator" onClick={followRoute}>Evaluator</a>
             <a href="/console?tab=architecture" onClick={followRoute}>Audit proof</a>
+            <a href="https://github.com/MikeDominic92/agentic-iam-grc-control-plane" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://mikedominic-portfolio-26.netlify.app" target="_blank" rel="noopener noreferrer">Portfolio</a>
             <button type="button" onClick={onTheme}>{theme === 'light' ? 'Dark mode' : 'Light mode'}</button>
           </nav>
         </div>
