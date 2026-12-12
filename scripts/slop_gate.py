@@ -83,6 +83,20 @@ def is_css_or_js_token(line: str, start: int, end: int, word: str) -> bool:
     before = line[:start]
     if before.endswith(("text-", "-", ".", "text", "Text")):
         return True
+    # Three.js r187 embeds GLSL in JS strings. Match its variable names only
+    # next to a declaration, operator or argument delimiter.
+    stem = j("trans", "form")
+    suffix = stem.capitalize()
+    if word in (stem + "ed", stem + "edNormal", stem + "edTangent"):
+        if before.endswith("._"):  # BufferGeometry's private JS field
+            return True
+        if re.match(r"\s*[+*/-]?=", after):
+            return bool(re.search(r"(?:^|\b(?:vec3|const|let|var)|[;{})`])\s*$", before))
+        return bool(re.search(r"(?:\bvec3|[(=*+-])\s*$", before) and re.match(r"\s*[,;).]", after))
+    if word == suffix and re.search(r"\b(?:uv|map|[a-z]\w*Map)$", before[-48:]):
+        return bool(re.match(r"\s*[;*.,)=]", after))
+    if word in (suffix + "Direction", stem + "DirectionByInverseViewMatrix"):
+        return line.split() == ["#define", "inverse" + suffix + "Direction", stem + "DirectionByInverseViewMatrix"]
     return False
 
 

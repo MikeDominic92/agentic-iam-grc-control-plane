@@ -4,6 +4,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import type { Profile, ReceiptsVerifyResponse } from '../api/types';
 import { FOLDERS, FOLDER_LABEL, type FolderId, type Theme, type ViewId } from '../lib/url';
 import type { NavCounts } from '../lib/posture';
+import { followRoute } from '../lib/router';
 import { FolderGlyph, IconArchive, IconArrow, IconChevron, IconClose, IconMenu, IconMoon, IconMore, IconRailCollapse, IconSearch, IconShield, IconSun, VaultEmblem } from './Glyphs';
 
 /* ------------------------------------------------------------------ */
@@ -46,11 +47,13 @@ export function RailContent({ view, onView, profiles, profileId, onProfile, rece
   return (
     <div className="rail-inner">
       <div className="rail-head">
-        <VaultEmblem />
-        <span className="rail-brand">
-          <span className="rail-title">AegisJIT</span>
-          <span className="rail-tagline">IAM control plane</span>
-        </span>
+        <a href="/" className="rail-home" onClick={followRoute} data-testid={`${idPrefix}-home-btn`} aria-label="AegisJIT home">
+          <VaultEmblem />
+          <span className="rail-brand">
+            <span className="rail-title">AegisJIT</span>
+            <span className="rail-tagline">IAM control plane</span>
+          </span>
+        </a>
         {onToggleCollapse && (
           <button
             type="button"

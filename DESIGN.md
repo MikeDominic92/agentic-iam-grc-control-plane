@@ -7,7 +7,29 @@ cards. Select a guardrail to read its rule, proof, and counterexample in the Ins
 Token source of truth: `tokens.json` (W3C DTCG 2025.10), mirrored one to one into
 `frontend/src/styles/tokens.css`.
 
-## 1. Typography
+## Public landing page
+
+`/` opens the public workbench. `/console` and root links with `profile`, `tab` or `folder` open the
+control plane. The rail brand returns home. Both routes share the theme preference and support
+`?theme=light` and `?theme=dark`.
+
+The 64px header turns matte on scroll. A centered headline leads into one hairline surface for the
+vault, policy editor and verdicts. Below the headline and brand, type uses 28px to 36px headings,
+16px prose and 14px controls and code. The proof ledger reads `claims.json`. Three chapters let
+visitors inspect guardrails, replay access at a ledger sequence and recompute the SHA-256 chain.
+The request sequence and six preset links lead into the console.
+
+`VaultStage3D` loads Three.js 0.187.0 on demand. IAM, Cedar and blast radius results drive the
+titanium iris, cobalt sapphire, crimson lockout rail and emerald stop. Amber marks drift.
+Local softboxes and procedural maps supply the reflections, grain and dial. Rendering stops at
+rest, offscreen and in hidden tabs. Reduced motion draws one frame per change. Pixel density
+starts at up to 2x on desktop or 1.5x on mobile and steps down when frame times exceed 22ms.
+
+The four local Nano Banana 3 WebP plates in `frontend/public/art/` pair light and dark views.
+`vault-hero-{light,dark}.webp` covers first paint, unavailable WebGL2 and context loss.
+`audit-chain-{light,dark}.webp` shares a fixed 16:9 frame above the verification controls.
+
+## 1. Console typography
 
 Self-hosted through `@fontsource-variable/*@5.3.1` (latin subset, `font-display: swap`). No CDN requests, no
 other families.
