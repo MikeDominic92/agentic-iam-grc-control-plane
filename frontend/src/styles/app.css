@@ -1047,15 +1047,54 @@ section,
 .page-meta {
   flex: none;
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  max-width: 50%;
   gap: 8px;
+}
+
+.detail-toggle {
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.detail-toggle [aria-pressed] {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.detail-toggle [aria-pressed='false']:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.detail-toggle [aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-wash);
+  font-weight: 600;
 }
 
 .meta-chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
-  padding: 0 12px;
+  min-height: 30px;
+  padding: 4px 12px;
   border-radius: 999px;
   border: 1px solid var(--rule);
   background: var(--surface);
@@ -3397,6 +3436,18 @@ th.num .sort-btn {
     flex-direction: column;
     align-items: flex-start;
   }
+  .page-meta {
+    max-width: 100%;
+    align-self: stretch;
+    justify-content: space-between;
+  }
+  .page-meta .detail-toggle {
+    margin-left: auto;
+  }
+  .detail-toggle button[aria-pressed] {
+    min-height: 44px;
+    min-width: 44px;
+  }
   .page-title {
     font-size: 22px;
   }
@@ -3818,10 +3869,14 @@ th.num .sort-btn {
 }
 
 .folio-linear .guardrail-strip .theorem-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 11.5px;
   font-weight: 600;
   color: var(--ink);
+}
+
+[data-detail-level='more'] .folio-linear .theorem-label {
+  font-family: var(--font-mono);
 }
 
 .folio-linear .guardrail-strip .theorem-count {
@@ -3981,6 +4036,30 @@ th.num .sort-btn {
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 500;
+}
+
+.drawer .inspector-detail-toggle {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  padding-block: 7px;
+  box-shadow: none;
+}
+
+.lin-scope-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.lin-scope-list li + li {
+  margin-top: 4px;
+}
+
+.inspector-cedar .codeblock pre {
+  max-height: 10rem;
 }
 
 .lin-issue-summary {

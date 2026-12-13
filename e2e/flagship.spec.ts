@@ -10,6 +10,29 @@ test.describe('golden path and shell', () => {
     await expect(page.getByTestId('vault')).toHaveAttribute('data-view', 'evaluator');
     const drawer = page.getByTestId('inspector');
     await expect(drawer).toBeVisible();
+    await expect(page.getByTestId('detail-level-less')).toHaveAttribute('aria-pressed', 'true');
+    const summary = page.getByTestId('inspector-verdict');
+    await expect(summary).toContainText('Blocked before human review');
+    await expect(summary).toContainText('No wildcards');
+    await expect(summary).toContainText('1-hour read-only');
+    await expect(summary).toContainText('Teammate sign-off required');
+    await expect(drawer).toContainText('Safe replacement summary');
+    await expect(drawer).toContainText('Signed audit pack');
+    await expect(drawer).not.toContainText(/EXPLICIT_DENY|SOD-001|Terraform|AWS CLI|Winning statement/);
+    for (const id of ['provenance', 'diff', 'policy', 'cedar', 'terraform', 'cli']) {
+      await expect(page.getByTestId(`inspector-${id}`)).toBeHidden();
+    }
+    await expect(drawer.getByRole('button', { name: 'Verify', exact: true })).toBeVisible();
+    await expect(page.getByTestId('inspector-export-zip')).toBeVisible();
+    const toggle = page.getByTestId('inspector-detail-toggle');
+    await expect(toggle).toHaveText('Show technical proof (Cedar, Ed25519, AWS IAM JSON)');
+    await toggle.click();
+    await expect(toggle).toHaveText('Switch to plain-English summary');
+    await expect(page.getByTestId('detail-level-more')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('inspector-cedar')).toContainText('Cedar policy');
+    await expect(page.getByTestId('inspector-cedar')).toContainText('Matches AWS IAM (EXPLICIT_DENY)');
+    await expect(page.getByTestId('inspector-policy')).toContainText('AegisJitScoped1h');
+    await expect(drawer).toContainText('genesis 0x00');
     await expect(page.getByTestId('inspector-verdict')).toContainText('EXPLICIT_DENY');
     await expect(page.getByTestId('inspector-verdict')).toContainText('SOD-001');
     await expect(page.getByTestId('inspector-provenance')).toContainText('identity-policy');
@@ -52,6 +75,23 @@ test.describe('golden path and shell', () => {
   test('guardrail chips SOD-001..006 show live counts and open the formal rule in the inspector', async ({ page }) => {
     await open(page);
     const t = page.getByTestId('theorem-SOD-001');
+    const badge = page.getByTestId('console-status-badge');
+    await expect(badge).toHaveText('6/6 safety checks active · signatures verified');
+    await expect(page.locator('#tele-guard')).toHaveText('Safety checks');
+    await expect(page.getByTestId('theorems').locator('.theorem-label')).toHaveText([
+      'No wildcards', '4h max limit', 'Peer approval', 'No departed', 'Tenant bound', 'Fresh proof',
+    ]);
+    await expect(t.locator('.theorem-label')).toHaveText('No wildcards');
+    await expect(page.getByTestId('posture-signing')).toHaveText('Tamper-evident proof ready for offline verification');
+    await t.click();
+    await expect(page.getByTestId('inspector-title')).toHaveText('No wildcards');
+    await expect(page.getByTestId('rule-proof')).toContainText('Provisioning Agent');
+    await expect(page.getByTestId('inspector')).not.toContainText(/Action\(g\)|OWASP|NIST|SOC 2/);
+    await closeInspector(page);
+    await page.getByTestId('detail-level-more').click();
+    await expect(badge).toHaveText('6/6 guardrails active · Ed25519 verified');
+    await expect(page.locator('#tele-guard')).toHaveText('JIT guardrails');
+    await expect(page.getByTestId('posture-signing')).toContainText('Ed25519');
     await expect(t.locator('.theorem-label')).toHaveText('Rule SOD-001');
     await expect(t.locator('.theorem-count')).toHaveText(/\d+ blocked|\d+ drift|holds/);
     // Chips replace the paragraph wall: compact, no highlighter fill anywhere on the canvas.
@@ -62,6 +102,13 @@ test.describe('golden path and shell', () => {
     await expect(page.getByTestId('inspector-title')).toHaveText('Rule SOD-001');
     await expect(page.getByTestId('rule-statement')).toContainText('Action(g)');
     await expect(page.getByTestId('rule-proof')).toContainText('Counterexample.');
+    await expect(page.getByTestId('inspector')).toContainText('OWASP ASI02');
+    await page.getByRole('button', { name: 'jit-001', exact: true }).click();
+    await expect(page.getByTestId('inspector-provenance-pattern')).toHaveText('*:*');
+    await page.getByTestId('inspector-detail-toggle').click();
+    await expect(page.getByTestId('inspector')).toContainText('Blocked before human review');
+    await expect(page.getByTestId('inspector').getByRole('table')).toBeVisible();
+    await expect(page.getByTestId('inspector-diff')).toBeHidden();
   });
 
   test('risk ledger sits above the fold with segment pills, sorting, and Inspect & Scope', async ({ page }) => {
@@ -81,6 +128,9 @@ test.describe('golden path and shell', () => {
     expect(first).toBe([...names].sort((a, b) => a.localeCompare(b))[0]);
     await page.getByTestId('sort-risk').click();
     await page.getByTestId('inspect-ag-02').click();
+    await expect(page.getByTestId('inspector')).toContainText('Grants');
+    await expect(page.getByTestId('inspector-diff')).toBeHidden();
+    await page.getByTestId('inspector-detail-toggle').click();
     await expect(page.getByTestId('inspector-diff')).toContainText('sts:GetCallerIdentity');
   });
 

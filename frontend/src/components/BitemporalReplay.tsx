@@ -1,23 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { IdentitiesResponse, ReceiptsVerifyResponse } from '../api/types';
 import { buildBitemporalMilestones, evaluateBitemporalSlice, type BitemporalSnapshot, type PrincipalReplayRow } from '../lib/bitemporalReplay';
+import type { DetailLevel } from '../lib/storage';
 import { useApp } from '../state';
 
 const rangeStyle = { flex: 1, minWidth: 0, margin: 0, height: 44, accentColor: 'var(--accent)' };
 
-export function DivergenceTimeline({ index, lastIndex, snapshot, chainValid = snapshot.chainValidAtK }: {
+export function DivergenceTimeline({ index, lastIndex, snapshot, detailLevel, chainValid = snapshot.chainValidAtK }: {
+  detailLevel: DetailLevel;
   index: number;
   lastIndex: number;
   snapshot: BitemporalSnapshot;
   chainValid?: boolean;
 }) {
   const { blindSpots, discrepancies, knowledgeSeq: k, maxKnowledgeSeq: maxK } = snapshot;
+  const more = detailLevel === 'more';
   const gap = blindSpots > 0 || discrepancies.length > 0 || !chainValid;
   const message = blindSpots
-    ? `Divergence · ${blindSpots} unrevoked blind ${blindSpots === 1 ? 'spot' : 'spots'} at L`
-    : !chainValid ? 'Receipt gap · broken chain at K'
-    : discrepancies.length ? 'Receipt gap · ledger at K lags cloud state L'
-    : 'Aligned · cloud state L matches ledger K';
+    ? more ? `Divergence · ${blindSpots} unrevoked blind ${blindSpots === 1 ? 'spot' : 'spots'} at L`
+      : `${blindSpots} former ${blindSpots === 1 ? 'employee still has' : 'employees still have'} access`
+    : !chainValid ? (more ? 'Receipt gap · broken chain at K' : 'A receipt failed verification')
+    : discrepancies.length ? (more ? 'Receipt gap · ledger at K lags cloud state L' : 'The audit log is missing a receipt')
+    : more ? 'Aligned · cloud state L matches ledger K' : 'Access matches the audit log';
   const position = (step: number, max: number) => `${100 * step / Math.max(1, max)}%`;
   const lCursor = position(index, lastIndex);
   const kCursor = position(k, maxK);
@@ -25,8 +29,8 @@ export function DivergenceTimeline({ index, lastIndex, snapshot, chainValid = sn
 
   return (
     <div className="replay-axes" data-gap={gap} aria-hidden="true">
-      <span>Valid time <b>L</b></span>
-      <span>Ledger step <b>K</b></span>
+      <span>{more ? <>Valid time <b>L</b></> : 'Access date'}</span>
+      <span>{more ? <>Ledger step <b>K</b></> : 'Audit step'}</span>
       <svg width="100%" height="64" fill="var(--surface)" stroke="var(--muted)">
         <line x2="100%" y1="16" y2="16" />
         <line x2="100%" y1="48" y2="48" />
@@ -52,6 +56,7 @@ export function DivergenceTimeline({ index, lastIndex, snapshot, chainValid = sn
 }
 
 function ReplayLedger({ rows, filter }: { rows: PrincipalReplayRow[]; filter: string }) {
+  const more = useApp().detailLevel === 'more';
   const q = filter.trim().toLowerCase().replace('ai agent', 'ai_agent');
   const visible = rows
     .filter((r) => !q || `${r.displayName} ${r.id} ${r.principalType} ${r.statusAtL}`.toLowerCase().includes(q))
@@ -65,15 +70,15 @@ function ReplayLedger({ rows, filter }: { rows: PrincipalReplayRow[]; filter: st
     );
 
   return (
-    <div className="table-wrap" role="region" tabIndex={0} aria-label="Principal access at L">
+    <div className="table-wrap" role="region" tabIndex={0} aria-label={more ? 'Principal access at L' : 'Access on the selected date'}>
       <table className="ledger" data-testid="bitemporal-table">
         <thead>
           <tr>
-            <th>Principal</th>
-            <th className="hide-sm">Status at L</th>
+            <th>{more ? 'Principal' : 'Person or agent'}</th>
+            <th className="hide-sm">{more ? 'Status at L' : 'Status on date'}</th>
             <th className="num">Grants</th>
-            <th className="num hide-sm">Active JIT</th>
-            <th className="num hide-sm">Expired JIT</th>
+            <th className="num hide-sm">{more ? 'Active JIT' : 'Active temporary'}</th>
+            <th className="num hide-sm">{more ? 'Expired JIT' : 'Expired temporary'}</th>
             <th className="num hide-sm">Wildcards</th>
           </tr>
         </thead>
@@ -108,7 +113,8 @@ function ReplayLedger({ rows, filter }: { rows: PrincipalReplayRow[]; filter: st
 }
 
 function Timeline({ identities, receipts }: { identities: IdentitiesResponse; receipts: ReceiptsVerifyResponse }) {
-  const { verifyChain, freshSeq, filter } = useApp();
+  const { verifyChain, freshSeq, filter, detailLevel } = useApp();
+  const more = detailLevel === 'more';
   const milestones = useMemo(() => buildBitemporalMilestones(identities), [identities]);
   const liveIndex = milestones.findIndex((m) => m.id === 'as-of');
   const lastIndex = milestones.length - 1;
@@ -177,11 +183,11 @@ function Timeline({ identities, receipts }: { identities: IdentitiesResponse; re
       <div className="two-col">
         <div className="section" style={{ gap: 4 }}>
           <div className="section-head">
-            <label className="field-label" htmlFor="bitemporal-l">Valid time (L)</label>
+            <label className="field-label" htmlFor="bitemporal-l">{more ? 'Valid time (L)' : 'Past access date'}</label>
             <time className="mono" dateTime={milestone.iso} data-testid="bitemporal-l-value">{milestone.iso}</time>
           </div>
           <div className="row" style={{ flexWrap: 'nowrap' }}>
-            <button type="button" className="btn btn-sm" disabled={index === 0} onClick={() => selectTime(index - 1)}>Prev L</button>
+            <button type="button" className="btn btn-sm" disabled={index === 0} onClick={() => selectTime(index - 1)}>{more ? 'Prev L' : 'Earlier'}</button>
             <input
               id="bitemporal-l"
               type="range"
@@ -193,16 +199,16 @@ function Timeline({ identities, receipts }: { identities: IdentitiesResponse; re
               onInput={(e) => selectTime(e.currentTarget.valueAsNumber)}
               data-testid="bitemporal-l-slider"
             />
-            <button type="button" className="btn btn-sm" disabled={index === lastIndex} onClick={() => selectTime(index + 1)}>Next L</button>
+            <button type="button" className="btn btn-sm" disabled={index === lastIndex} onClick={() => selectTime(index + 1)}>{more ? 'Next L' : 'Later'}</button>
           </div>
         </div>
         <div className="section" style={{ gap: 4 }}>
           <div className="section-head">
-            <label className="field-label" htmlFor="bitemporal-k">Ledger sequence (K)</label>
+            <label className="field-label" htmlFor="bitemporal-k">{more ? 'Ledger sequence (K)' : 'Audit log step'}</label>
             <span className="mono" data-testid="bitemporal-k-value">{snap.knowledgeSeq} / {snap.maxKnowledgeSeq}</span>
           </div>
           <div className="row" style={{ flexWrap: 'nowrap' }}>
-            <button type="button" className="btn btn-sm" disabled={snap.knowledgeSeq === 0} onClick={() => selectSequence(snap.knowledgeSeq - 1)}>Prev K</button>
+            <button type="button" className="btn btn-sm" disabled={snap.knowledgeSeq === 0} onClick={() => selectSequence(snap.knowledgeSeq - 1)}>{more ? 'Prev K' : 'Prev'}</button>
             <input
               id="bitemporal-k"
               type="range"
@@ -215,28 +221,28 @@ function Timeline({ identities, receipts }: { identities: IdentitiesResponse; re
               onInput={(e) => selectSequence(e.currentTarget.valueAsNumber)}
               data-testid="bitemporal-k-slider"
             />
-            <button type="button" className="btn btn-sm" disabled={snap.knowledgeSeq === snap.maxKnowledgeSeq} onClick={() => selectSequence(snap.knowledgeSeq + 1)}>Next K</button>
+            <button type="button" className="btn btn-sm" disabled={snap.knowledgeSeq === snap.maxKnowledgeSeq} onClick={() => selectSequence(snap.knowledgeSeq + 1)}>{more ? 'Next K' : 'Next'}</button>
           </div>
         </div>
       </div>
 
-      <DivergenceTimeline index={index} lastIndex={lastIndex} snapshot={snap} chainValid={chainValid} />
+      <DivergenceTimeline index={index} lastIndex={lastIndex} snapshot={snap} chainValid={chainValid} detailLevel={detailLevel} />
 
       <div className="row">
         <button type="button" className="btn btn-sm btn-primary" onClick={togglePlayback} data-testid="bitemporal-play">
           {playing ? 'Pause' : 'Play'}
         </button>
-        <button type="button" className="btn btn-sm" onClick={resetLive} data-testid="bitemporal-live">Reset to Live (L, K)</button>
+        <button type="button" className="btn btn-sm" onClick={resetLive} data-testid="bitemporal-live">{more ? 'Reset to Live (L, K)' : 'Reset to Live'}</button>
         <p className="section-note">{milestone.summary}</p>
       </div>
 
       <div className="section" data-testid="bitemporal-kpis">
         <div className="statstrip">
           {[
-            { label: 'Active Grants (L)', count: snap.activeGrantsAtL, tone: 'accent' },
-            { label: 'Leaver Blind Spots', count: snap.blindSpots, tone: snap.blindSpots ? 'crimson' : 'neutral' },
-            { label: 'Active JIT (L)', count: snap.activeJitAtL, tone: 'emerald' },
-            { label: 'Expired JIT (L)', count: snap.expiredJitAtL, tone: 'neutral' },
+            { label: more ? 'Active Grants (L)' : 'Active Grants', count: snap.activeGrantsAtL, tone: 'accent' },
+            { label: more ? 'Leaver Blind Spots' : 'Departed Blind Spots', count: snap.blindSpots, tone: snap.blindSpots ? 'crimson' : 'neutral' },
+            { label: more ? 'Active JIT (L)' : 'Active 1h Grants', count: snap.activeJitAtL, tone: 'emerald' },
+            { label: more ? 'Expired JIT (L)' : 'Expired Grants', count: snap.expiredJitAtL, tone: 'neutral' },
           ].map(({ label, count, tone }) => (
             <div className="statbox" key={label}>
               <span className="statbox-n num">{count}</span>
@@ -246,26 +252,28 @@ function Timeline({ identities, receipts }: { identities: IdentitiesResponse; re
         </div>
         <div className="section-head">
           <div className="row">
-            <h3 className="sub-title">Chain 1..K</h3>
+            <h3 className="sub-title">{more ? 'Chain 1..K' : 'Audit receipt chain'}</h3>
             <span className={`vpill ${chainValid ? 'word-allow' : 'word-deny'}`} data-testid="bitemporal-chain-badge">
               {chainValid ? 'VERIFIED' : 'BROKEN'}
             </span>
             <span className="section-note">
-              {chainValid ? 'Recomputed SHA-256 links 1..K from genesis' : 'SHA-256 mismatch in links 1..K'}
+              {more
+                ? (chainValid ? 'Recomputed SHA-256 links 1..K from genesis' : 'SHA-256 mismatch in links 1..K')
+                : (chainValid ? 'Verified from genesis' : 'A receipt failed verification')}
             </span>
             {freshSeq != null && freshSeq === snap.receiptsAtK.at(-1)?.seq && <span className="chip" data-tone="emerald">New receipt #{freshSeq}</span>}
           </div>
           <button type="button" className="btn btn-sm" onClick={() => void verifyChain()}>Verify full chain</button>
         </div>
         <p className="notice">
-          SHA-256 head at K{' '}
+          {more ? 'SHA-256 head at K' : 'Receipt fingerprint'}{' '}
           <code style={{ overflowWrap: 'anywhere' }} data-testid="bitemporal-head-hash">{snap.headHashAtK}</code>
         </p>
       </div>
 
       <p className="prose" aria-live="polite" data-testid="bitemporal-narrative">{snap.narrative}</p>
       <div className="section" style={{ gap: 8, overflowWrap: 'anywhere' }} data-testid="bitemporal-discrepancies">
-        <h3 className="sub-title">Cloud access at L and ledger evidence at K</h3>
+        <h3 className="sub-title">{more ? 'Cloud access at L and ledger evidence at K' : 'Cloud access and audit records'}</h3>
         {snap.discrepancies.length ? (
           <ul className="section" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
             {snap.discrepancies.map((d) => (
@@ -288,13 +296,16 @@ function Timeline({ identities, receipts }: { identities: IdentitiesResponse; re
 }
 
 export function BitemporalReplay() {
-  const { identities, receipts } = useApp();
+  const { identities, receipts, detailLevel } = useApp();
+  const more = detailLevel === 'more';
   return (
     <section className="card section" id="bitemporal-replay" aria-labelledby="bitemporal-title" data-testid="bitemporal-replay">
       <div className="section-head">
-        <h2 className="section-title" id="bitemporal-title">Bitemporal (L, K) access audit replay</h2>
+        <h2 className="section-title" id="bitemporal-title">{more ? 'Dual-Axis Bitemporal (L, K) Replay' : 'Time-Travel Access Replay'}</h2>
         <p className="section-note">
-          L sets the cloud valid time and shows who held access then. K sets the ledger sequence and limits the audit to receipts recorded by step K.
+          {more
+            ? 'L sets the cloud valid time and shows who held access then. K sets the ledger sequence and limits the audit to receipts recorded by step K.'
+            : 'Compare who held cloud access on a past date with what the audit log had recorded at each step.'}
         </p>
       </div>
       {identities && receipts ? (

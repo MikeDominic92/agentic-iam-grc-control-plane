@@ -2,15 +2,17 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { useApp, provenanceText, type InspectorSubject } from '../state';
 import { api, ApiError } from '../api/client';
-import type { ConnectorDebugResponse } from '../api/types';
-import { statementSource, synthesize, type Provenance, type Synthesis } from '../lib/iamEvaluator';
-import { THEOREMS, proofFor, rulesForRequest } from '../lib/guardrails';
+import type { ConnectorDebugResponse, Identity, JitRequest } from '../api/types';
+import { PRIMARY_TENANT } from '../api/seedData';
+import { EVIDENCE_TTL_DAYS, SEED_AS_OF, parseContext, statementSource, synthesize, type Provenance, type Synthesis } from '../lib/iamEvaluator';
+import { SEED_CEDAR_POLICIES, evaluateCedar } from '../lib/cedarEvaluator';
+import { THEOREMS, proofFor, ruleLabels, rulesForRequest } from '../lib/guardrails';
 import { citationsFor } from '../lib/policy';
 import { fixCommand } from '../lib/connectorFix';
 import { HONESTY_NOTICE } from '../lib/evidenceZip';
 import { ruleTallies } from '../lib/posture';
 import { CodeBlock, Diff } from './CodeBlock';
-import { IconClose } from './Glyphs';
+import { IconClose, IconShield } from './Glyphs';
 import { Avatar, RiskMeter } from './IdentityBits';
 
 const isWild = (s: string) => /^\*$|^\*:\*$|^action:\*$|^[a-z0-9-]+:\*$/i.test(s.trim()) || s.trim() === '*';
@@ -49,23 +51,55 @@ function SynthesisBlock({ s, prefix }: { s: Synthesis; prefix: string }) {
   );
 }
 
+export function SigningDetails({ testId }: { testId: string }) {
+  const { detailLevel, receipts, zip, signingAlg } = useApp();
+  const more = detailLevel === 'more';
+  return (
+    <>
+      {more && receipts && (
+        <p className="card-sub">
+          head <span className="mono">{receipts.head_hash.slice(0, 12)}</span> · <span className="nowrap">genesis 0x00</span>
+        </p>
+      )}
+      <p className="sign-line" data-testid={testId}>
+        <IconShield size={14} />
+        {!more ? <span>Tamper-evident proof ready for offline verification</span> : zip ? (
+          <span>{zip.alg} signed · <span className="mono">{zip.zipSha256.slice(0, 12)}</span></span>
+        ) : (
+          <span>{signingAlg} key ready · P-256 fallback</span>
+        )}
+      </p>
+      {more && <p className="card-sub">{HONESTY_NOTICE}</p>}
+    </>
+  );
+}
+
 function EvidenceSection() {
-  const { exportZip, zip, zipBusy, zipError } = useApp();
+  const { detailLevel, exportZip, zip, zipBusy, zipError, verifyChain, verifiedAt, receipts } = useApp();
+  const more = detailLevel === 'more';
   return (
     <section className="drawer-section" aria-label="Signed evidence">
-      <h3>Signed evidence ZIP</h3>
-      <p className="notice">{HONESTY_NOTICE}</p>
+      <h3>{more ? 'Signed evidence ZIP' : 'Signed audit pack'}</h3>
+      <SigningDetails testId="inspector-signing" />
       <div className="row">
+        <button type="button" className="btn" onClick={() => void verifyChain()} data-testid="inspector-verify-chain">
+          Verify
+        </button>
         <button type="button" className="btn" onClick={() => void exportZip()} disabled={zipBusy} data-testid="inspector-export-zip">
           {zipBusy ? 'Signing' : 'Export Signed ZIP'}
         </button>
       </div>
+      {verifiedAt && receipts && (
+        <p className="notice" role="status">
+          {receipts.valid ? `Verified all ${receipts.count} receipts` : 'Verification failed'} at {verifiedAt.slice(11, 19)} UTC
+        </p>
+      )}
       {zipError && (
         <p className="alert" role="alert">
           {zipError}
         </p>
       )}
-      {zip && <CodeBlock title={`ZIP SHA-256 (${zip.alg})`} text={zip.zipSha256} testId="inspector-zip-sha" />}
+      {more && zip && <CodeBlock title={`ZIP SHA-256 (${zip.alg})`} text={zip.zipSha256} testId="inspector-zip-sha" />}
     </section>
   );
 }
@@ -74,14 +108,125 @@ function verdictTone(v: string): 'emerald' | 'crimson' | 'amber' {
   return v === 'ALLOW' ? 'emerald' : v === 'EXPLICIT_DENY' ? 'crimson' : 'amber';
 }
 
+function SummaryCard({ title, tone, children }: { title: string; tone: string; children: ReactNode }) {
+  return (
+    <div className="lin-issue-summary">
+      <div className="lin-issue-state">
+        <span className="status-dot" data-tone={tone} aria-hidden="true" />
+        <strong className="lin-issue-verdict">{title}</strong>
+      </div>
+      <p className="lin-issue-headline">{children}</p>
+    </div>
+  );
+}
+
+function Properties({ rows }: { rows: [string, string][] }) {
+  return (
+    <div className="lin-props-panel">
+      <span className="lin-props-head">Properties</span>
+      <dl className="lin-props">
+        {rows.map(([label, value]) => (
+          <div key={label} className="lin-prop">
+            <dt className="lin-prop-k">{label}</dt>
+            <dd className="lin-prop-v">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function EvaluationSummary({ requester }: { requester: string }) {
+  const { evaluation: ev, workbench, identities } = useApp();
+  const { verdict, guardrails, synthesis } = ev;
+  const name = identities?.identities.find((i) => i.email.split('@')[0] === requester)?.display_name ?? requester;
+  const hours = Number(workbench.iam.tuple.durationHours);
+  const decision = verdict === 'ALLOW' ? (hours === 1 ? 'Allowed for 1 hour' : `Allowed for ${hours} hours`)
+    : verdict === 'INDETERMINATE' ? 'Needs review' : 'Blocked before human review';
+  const fullAccess = guardrails[0]?.rule === 'SOD-001' && ev.winning?.pattern === '*:*';
+  const reason = fullAccess ? 'The request would give full admin access to every resource.'
+    : guardrails.length ? THEOREMS.find((t) => t.id === guardrails[0].rule)!.summary
+    : verdict === 'ALLOW' ? 'The request passed the safety checks. A teammate still needs to approve it.'
+    : verdict === 'INDETERMINATE' ? 'Aegis could not check the request. Review the policy and request details before trying again.'
+    : verdict === 'IMPLICIT_DENY' ? 'No permission covers this request.' : 'A cloud policy blocks this request.';
+  const readOnly = synthesis?.actions.every((action) => /:(Get|List|Describe|Filter)/i.test(action));
+  const invoice = synthesis?.actions.includes('s3:GetObject') && synthesis.resource.includes('/invoices/');
+  return (
+    <>
+      <section className="drawer-section" data-testid="inspector-verdict">
+        <SummaryCard title={decision} tone={verdictTone(verdict)}>
+          {reason} {synthesis && 'Aegis prepared a narrower request for one hour. No access was granted.'}
+        </SummaryCard>
+        <Properties rows={[
+          ['Decision', decision],
+          ['Safety check', guardrails.map((g) => ruleLabels[g.rule]).join(', ') || (verdict === 'ALLOW' ? 'All passed' : 'Cloud permission check')],
+          ['Replacement window', synthesis ? (readOnly ? '1-hour read-only' : '1 hour') : 'No replacement'],
+          ['Requester', name],
+          ['Approval', 'Teammate sign-off required'],
+        ]} />
+      </section>
+      {synthesis && (
+        <section className="lin-issue-summary">
+          <h3 className="lin-issue-verdict">Safe replacement summary</h3>
+          <ul className="lin-scope-list">
+            <li>{fullAccess ? 'Remove wildcard admin access.' : 'Keep only the named permissions.'}</li>
+            <li>{invoice ? `Allow read-only access to invoice file ${synthesis.resource.split('/').pop()}.`
+              : synthesis.resource.includes('REPLACE_WITH_NAMED_RESOURCE') ? 'Select a specific resource before approval.'
+              : `Limit the request to ${synthesis.resource}.`}</li>
+            <li>End access automatically after 1 hour.</li>
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function CedarProof() {
+  const { workbench, evaluation, identities } = useApp();
+  const { principalArn, action, resource, durationHours, principalStatus, approverId, contextJson } = workbench.iam.tuple;
+  const { ctx, error } = parseContext(contextJson);
+  const handle = ctx.values['aws:username']?.[0] ?? principalArn.split('/').pop();
+  const who = identities?.identities.find((i) => i.email.split('@')[0] === handle);
+  const tenant = ctx.values['aegis:TokenTenant']?.[0] ?? who?.tenant ?? PRIMARY_TENANT;
+  const collected = ctx.values['aegis:EvidenceCollectedAt']?.[0];
+  const age = collected ? (Date.parse(SEED_AS_OF) - Date.parse(collected)) / 86_400_000 : 0;
+  const cedar = evaluateCedar(SEED_CEDAR_POLICIES, {
+    principal: principalArn, action, resource,
+    context: {
+      principalType: who?.principal_type ?? 'human', principalStatus, durationHours: Number(durationHours),
+      approverId: approverId === handle ? principalArn : approverId,
+      tenant, targetTenant: ctx.values['aegis:TargetTenant']?.[0] ?? tenant,
+      evidenceExpired: !Number.isFinite(age) || age > EVIDENCE_TTL_DAYS,
+    },
+  });
+  const iam = evaluation.verdict;
+  const matches = (iam === 'ALLOW' ? 'ALLOW' : 'DENY') === cedar.verdict;
+  const parity = iam === 'INDETERMINATE' || error || cedar.errors.length ? 'Cannot compare with' : matches ? 'Matches' : 'Differs from';
+  return (
+    <section className="drawer-section inspector-cedar" data-testid="inspector-cedar">
+      <h3>Cedar policy</h3>
+      <div className="lin-issue-summary">
+        <div className="lin-issue-state">
+          <span className="status-dot" data-tone={cedar.verdict === 'ALLOW' ? 'emerald' : 'crimson'} aria-hidden="true" />
+          <strong className="mono">{cedar.verdict}</strong>
+          <span>{parity} AWS IAM ({iam})</span>
+        </div>
+        <p className="lin-issue-note">{error || cedar.errors[0] || cedar.plainSummary}</p>
+      </div>
+      <CodeBlock title="Cedar policy source" text={SEED_CEDAR_POLICIES} testId="inspector-cedar-source" />
+    </section>
+  );
+}
+
 function EvaluationBody() {
-  const { evaluation: ev, workbench } = useApp();
+  const { evaluation: ev, workbench, detailLevel } = useApp();
+  const principalLabel = workbench.iam.tuple.principalArn.split('/').pop() || workbench.iam.tuple.principalArn;
+  if (detailLevel === 'less') return <EvaluationSummary requester={principalLabel} />;
   const src = statementSource(workbench.iam, ev.winning);
   const rulesText = ev.guardrails.length ? ev.guardrails.map((g) => g.rule).join(', ') : 'None tripped';
   const windowText = ev.synthesis
     ? `1h JIT (expires ${ev.synthesis.notAfter.slice(11, 16)} UTC)`
     : `${workbench.iam.tuple.durationHours || '1'}h requested`;
-  const principalLabel = workbench.iam.tuple.principalArn.split('/').pop() || workbench.iam.tuple.principalArn;
   return (
     <>
       <section className="drawer-section" data-testid="inspector-verdict">
@@ -153,6 +298,7 @@ function EvaluationBody() {
           )}
         </section>
       )}
+      <CedarProof />
       {ev.synthesis ? (
         <SynthesisBlock s={ev.synthesis} prefix="inspector" />
       ) : (
@@ -163,17 +309,18 @@ function EvaluationBody() {
 }
 
 function IdentityBody({ id }: { id: string }) {
-  const { identities, goTo, inspect } = useApp();
+  const { identities, goTo, inspect, detailLevel } = useApp();
+  const more = detailLevel === 'more';
   const who = identities?.identities.find((i) => i.id === id);
   const wild = who?.entitlements.find((e) => e.is_wildcard);
   const synth = useMemo(() => {
-    if (!who || !wild) return null;
+    if (!more || !who || !wild) return null;
     const handle = who.email.split('@')[0];
     return synthesize(
       { principalArn: `arn:aws:iam::210000000001:role/${handle}`, action: '', resource: wild.resource, contextJson: '', durationHours: '1', approverId: '', principalStatus: 'active' },
       wild.permission,
     );
-  }, [who, wild]);
+  }, [more, who, wild]);
   if (!who) return <p className="notice">Identity not found in this workspace.</p>;
   const statusTone = who.status === 'active' ? 'emerald' : who.status === 'terminated' ? 'crimson' : 'amber';
   const riskTone = who.risk_score >= 70 ? 'crimson' : who.risk_score >= 40 ? 'amber' : 'emerald';
@@ -189,7 +336,15 @@ function IdentityBody({ id }: { id: string }) {
         </div>
         <RiskMeter score={who.risk_score} />
       </div>
-      {!wild && (
+      {!more && (
+        <SummaryCard title={wild ? 'Wildcard access needs review' : 'Access summary'} tone={wild ? 'crimson' : statusTone}>
+          {who.display_name} has {who.entitlement_count} active {who.entitlement_count === 1 ? 'grant' : 'grants'}.{' '}
+          {who.status !== 'active' ? 'This account is inactive. Review any access that remains.'
+            : wild ? 'Replace unrestricted permissions with named actions that expire after one hour.'
+            : who.standing_admin_count ? 'Consider a time limit for ongoing admin access.' : 'Each grant names specific actions.'}
+        </SummaryCard>
+      )}
+      {more && !wild && (
         <p className="notice" data-testid="inspector-no-wildcard">
           No wildcard grant to scope. {who.standing_admin_count ? `${who.standing_admin_count} standing admin grant${who.standing_admin_count === 1 ? '' : 's'} could move to time-boxed JIT.` : 'Every grant already names concrete actions.'}
         </p>
@@ -198,7 +353,7 @@ function IdentityBody({ id }: { id: string }) {
         <span className="lin-props-head">Properties</span>
         <dl className="lin-props">
           <div className="lin-prop">
-            <dt className="lin-prop-k">Principal</dt>
+            <dt className="lin-prop-k">{more ? 'Principal' : 'Account type'}</dt>
             <dd className="lin-prop-v">
               <span className="status-dot" data-tone={who.principal_type === 'ai_agent' ? 'accent' : 'neutral'} aria-hidden="true" />
               <span>{who.principal_type === 'ai_agent' ? 'AI agent' : 'Human'}</span>
@@ -218,7 +373,7 @@ function IdentityBody({ id }: { id: string }) {
             </dd>
           </div>
           <div className="lin-prop">
-            <dt className="lin-prop-k">Tenant</dt>
+            <dt className="lin-prop-k">{more ? 'Tenant' : 'Organization'}</dt>
             <dd className="lin-prop-v">
               <span className="mono">{who.tenant}</span>
             </dd>
@@ -238,37 +393,7 @@ function IdentityBody({ id }: { id: string }) {
           </div>
         </dl>
       </div>
-      <section className="drawer-section">
-        <h3>Grants</h3>
-        <div className="table-wrap">
-          <table className="ledger">
-            <thead>
-              <tr>
-                <th>Permission</th>
-                <th>System</th>
-                <th>Grant</th>
-              </tr>
-            </thead>
-            <tbody>
-              {who.entitlements.map((e) => (
-                <tr key={e.id}>
-                  <td>
-                    <span className={`mono ${e.is_wildcard ? 'word-deny' : ''}`}>{e.permission}</span>
-                    <span className="sub mono">{e.resource}</span>
-                    {e.drift_reason && <span className="sub">{e.drift_reason}</span>}
-                  </td>
-                  <td>{e.system}</td>
-                  <td>
-                    <span className="status-pill" data-status={e.grant_type === 'standing' ? 'standing' : 'ephemeral'}>
-                      {e.grant_type}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <Grants who={who} />
       {wild && synth && (
         <>
           <section className="drawer-section">
@@ -294,14 +419,52 @@ function IdentityBody({ id }: { id: string }) {
   );
 }
 
-function RequestBody({ id }: { id: string }) {
-  const { identities, goTo, inspect } = useApp();
-  const r = identities?.jit_requests.find((x) => x.id === id);
+function Grants({ who }: { who: Identity }) {
+  const more = useApp().detailLevel === 'more';
+  return (
+    <section className="drawer-section">
+      <h3>Grants</h3>
+      <div className="table-wrap" role="region" tabIndex={0} aria-label={`Current grants for ${who.display_name}`}>
+        <table className="ledger">
+          <thead>
+            <tr>
+              <th>Permission</th>
+              <th>System</th>
+              <th>Grant</th>
+            </tr>
+          </thead>
+          <tbody>
+            {who.entitlements.map((e) => (
+              <tr key={e.id}>
+                <td>
+                  {more ? (
+                    <>
+                      <span className={`mono ${e.is_wildcard ? 'word-deny' : ''}`}>{e.permission}</span>
+                      <span className="sub mono">{e.resource}</span>
+                      {e.drift_reason && <span className="sub">{e.drift_reason}</span>}
+                    </>
+                  ) : e.is_wildcard ? 'Wildcard access' : `${e.privilege} access`}
+                </td>
+                <td>{e.system}</td>
+                <td>
+                  <span className="status-pill" data-status={e.grant_type}>
+                    {more ? e.grant_type : e.grant_type === 'standing' ? 'Ongoing' : 'Temporary'}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function RequestProof({ request: r }: { request: JitRequest }) {
   const synth = useMemo(() => {
-    if (!r || !isWild(r.scope)) return null;
+    if (!isWild(r.scope)) return null;
     return synthesize({ principalArn: `arn:aws:iam::210000000001:role/${r.identity_id}`, action: '', resource: r.resource, contextJson: '', durationHours: '1', approverId: '', principalStatus: 'active' }, r.scope);
   }, [r]);
-  if (!r) return <p className="notice">Request not found.</p>;
   const cites = citationsFor(r.policy_decision, r.blocked_rules);
   const rules = rulesForRequest(r.blocked_rules);
   return (
@@ -342,6 +505,37 @@ function RequestBody({ id }: { id: string }) {
             <ProvenanceLine p={{ layer: 'identity', policy: `${r.system} request ${r.id}`, sid: r.requester_name, index: 0, field: 'Action', pattern: r.scope }} testId="inspector-provenance" />
           </section>
           <SynthesisBlock s={synth} prefix="inspector" />
+        </>
+      )}
+    </>
+  );
+}
+
+function RequestBody({ id }: { id: string }) {
+  const { identities, goTo, inspect, detailLevel } = useApp();
+  const r = identities?.jit_requests.find((x) => x.id === id);
+  if (!r) return <p className="notice">Request not found.</p>;
+  const who = identities?.identities.find((i) => i.id === r.identity_id);
+  const rules = rulesForRequest(r.blocked_rules);
+  const decision = {
+    blocked: 'Blocked before human review', denied: 'Denied by reviewer',
+    pending: 'Awaiting teammate approval', approved: 'Approved',
+  }[r.status];
+  return (
+    <>
+      {detailLevel === 'more' ? <RequestProof request={r} /> : (
+        <>
+          <SummaryCard title={decision} tone={r.status === 'approved' ? 'emerald' : r.status === 'pending' ? 'amber' : 'crimson'}>
+            {r.justification} {rules.length > 0 && THEOREMS.find((t) => t.id === rules[0])?.summary}
+          </SummaryCard>
+          <Properties rows={[
+            ['Requester', r.requester_name],
+            ['System', r.system],
+            ['Requested access', isWild(r.scope) ? 'Wildcard access' : r.scope],
+            ['Duration', `${r.requested_hours} ${r.requested_hours === 1 ? 'hour' : 'hours'}`],
+            ['Safety check', rules.map((rule) => ruleLabels[rule]).join(', ') || 'All passed'],
+          ]} />
+          {who && <Grants who={who} />}
         </>
       )}
       <div className="row">
@@ -423,9 +617,10 @@ function ConnectorBody({ id }: { id: string }) {
 }
 
 function RuleBody({ id }: { id: (typeof THEOREMS)[number]['id'] }) {
-  const { identities, crosswalk, goTo, inspect } = useApp();
+  const { identities, crosswalk, goTo, inspect, detailLevel } = useApp();
+  const more = detailLevel === 'more';
   const t = THEOREMS.find((x) => x.id === id)!;
-  const proof = proofFor(id, identities, crosswalk);
+  const proof = proofFor(id, identities, crosswalk, detailLevel);
   const tally = ruleTallies(identities, crosswalk).find((x) => x.id === id)!;
   return (
     <>
@@ -436,25 +631,29 @@ function RuleBody({ id }: { id: (typeof THEOREMS)[number]['id'] }) {
         </div>
         <div className="rule-stat" data-tone={tally.drift ? 'amber' : 'neutral'}>
           <span className="rule-stat-n num">{tally.drift}</span>
-          <span className="rule-stat-l">standing drift</span>
+          <span className="rule-stat-l">{more ? 'standing drift' : 'need review'}</span>
         </div>
         <div className="rule-stat" data-tone="emerald">
           <span className="rule-stat-n">Active</span>
-          <span className="rule-stat-l">enforced pre-approval</span>
+          <span className="rule-stat-l">{more ? 'enforced pre-approval' : 'before approval'}</span>
         </div>
       </div>
+      {more ? (
+        <section className="drawer-section">
+          <h3>{t.title}</h3>
+          <p className="rule-spec" data-testid="rule-statement">
+            {t.statement}
+          </p>
+        </section>
+      ) : (
+        <SummaryCard title="What this check does" tone="emerald">{t.summary}</SummaryCard>
+      )}
       <section className="drawer-section">
-        <h3>{t.title}</h3>
-        <p className="rule-spec" data-testid="rule-statement">
-          {t.statement}
-        </p>
-      </section>
-      <section className="drawer-section">
-        <h3>{proof.tripped ? 'Counterexample' : 'Invariant holds'}</h3>
+        <h3>{more ? (proof.tripped ? 'Counterexample' : 'Invariant holds') : 'Workspace example'}</h3>
         <div className="proof-card" data-tripped={proof.tripped ? 'true' : 'false'} data-testid="rule-proof">
-          <span className="proof-label">{proof.tripped ? 'Counterexample.' : 'Holds.'}</span> {proof.text}
+          {more && <span className="proof-label">{proof.tripped ? 'Counterexample.' : 'Holds.'} </span>}{proof.text}
         </div>
-        {proof.subjects.length > 0 && (
+        {more && proof.subjects.length > 0 && (
           <div className="chips" aria-label="Refused requests">
             {proof.subjects.map((sid) => (
               <button key={sid} type="button" className="chip chip-btn mono" data-tone="crimson" onClick={() => inspect({ kind: 'request', id: sid })}>
@@ -464,16 +663,18 @@ function RuleBody({ id }: { id: (typeof THEOREMS)[number]['id'] }) {
           </div>
         )}
       </section>
-      <section className="drawer-section">
-        <h3>Framework references</h3>
-        <div className="chips">
-          {t.refs.map((r) => (
-            <span key={r} className="chip" data-tone="accent">
-              {r}
-            </span>
-          ))}
-        </div>
-      </section>
+      {more && (
+        <section className="drawer-section">
+          <h3>Framework references</h3>
+          <div className="chips">
+            {t.refs.map((r) => (
+              <span key={r} className="chip" data-tone="accent">
+                {r}
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="row">
         <button
           type="button"
@@ -548,14 +749,16 @@ function ControlBody({ id }: { id: string }) {
 function titleFor(s: InspectorSubject, ctx: ReturnType<typeof useApp>): { kicker: string; title: string } {
   switch (s.kind) {
     case 'evaluation':
+      if (ctx.detailLevel === 'less') return { kicker: 'Access request', title: 'Decision summary' };
       return { kicker: 'Policy evaluation', title: `${ctx.evaluation.verdict} ${ctx.evaluation.guardrails.length ? `(${ctx.evaluation.guardrails.map((g) => g.rule).join(', ')})` : ''}`.trim() };
     case 'identity':
       return { kicker: 'Identity', title: ctx.identities?.identities.find((i) => i.id === s.id)?.display_name ?? s.id };
     case 'request':
-      return { kicker: 'JIT request', title: s.id };
+      return { kicker: ctx.detailLevel === 'more' ? 'JIT request' : 'Access request', title: s.id };
     case 'connector':
       return { kicker: 'Connector log', title: ctx.connectors?.connectors.find((c) => c.id === s.id)?.connector_name ?? s.id };
     case 'rule':
+      if (ctx.detailLevel === 'less') return { kicker: 'Safety check', title: ruleLabels[s.id] };
       return { kicker: 'Guardrail invariant', title: `Rule ${s.id}` };
     case 'control':
       return { kicker: 'OSCAL control', title: `${s.id} ${ctx.crosswalk?.controls.find((c) => c.control_id === s.id)?.title ?? ''}`.trim() };
@@ -564,6 +767,7 @@ function titleFor(s: InspectorSubject, ctx: ReturnType<typeof useApp>): { kicker
 
 export function Inspector({ subject, onClose }: { subject: InspectorSubject | null; onClose: () => void }) {
   const ctx = useApp();
+  const { detailLevel, setDetailLevel } = ctx;
   const [last, setLast] = useState<InspectorSubject | null>(subject);
   useEffect(() => {
     if (subject) setLast(subject);
@@ -605,6 +809,14 @@ export function Inspector({ subject, onClose }: { subject: InspectorSubject | nu
             </Dialog.Close>
           </header>
           <div className="drawer-body">
+            <button
+              type="button"
+              className="btn btn-accent-soft inspector-detail-toggle"
+              data-testid="inspector-detail-toggle"
+              onClick={() => setDetailLevel(detailLevel === 'less' ? 'more' : 'less')}
+            >
+              {detailLevel === 'less' ? 'Show technical proof (Cedar, Ed25519, AWS IAM JSON)' : 'Switch to plain-English summary'}
+            </button>
             {body}
             {shown && <EvidenceSection />}
           </div>

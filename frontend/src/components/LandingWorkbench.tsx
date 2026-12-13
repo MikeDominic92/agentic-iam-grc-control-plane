@@ -5,12 +5,14 @@ import { buildBlastRadius, type BlastGraphModel } from '../lib/blastRadius';
 import { CEDAR_PRESETS, SEED_CEDAR_POLICIES, evaluateCedar } from '../lib/cedarEvaluator';
 import { WILDCARD_IDENTITY_POLICY, evaluateWorkbench, seedWorkbench, type EvaluationResult, type Synthesis } from '../lib/iamEvaluator';
 import { followRoute } from '../lib/router';
+import type { DetailLevel } from '../lib/storage';
 import { connectedPaths, edgeClass, nodeLabels, nodeTone, shorten } from '../lib/zoneLabels';
 import { IconAgent, IconHuman, IconShield } from './Glyphs';
 
 export type WorkbenchMode = 'gate' | 'blast' | 'iam' | 'cedar';
 
 type WorkbenchProps = {
+  detailLevel: DetailLevel;
   mode: WorkbenchMode;
   onMode: (mode: WorkbenchMode) => void;
 };
@@ -295,7 +297,7 @@ function Expiry({ remaining }: { remaining: number | null }) {
   );
 }
 
-function PolicyDrawer({ mode, onMode, scenario, setScenario, evaluation }: WorkbenchProps & {
+function PolicyDrawer({ mode, onMode, detailLevel, scenario, setScenario, evaluation }: WorkbenchProps & {
   scenario: Scenario;
   setScenario: (scenario: Scenario) => void;
   evaluation: EvaluationResult;
@@ -314,7 +316,9 @@ function PolicyDrawer({ mode, onMode, scenario, setScenario, evaluation }: Workb
     <details className="lp-eng-drawer" open={open} onToggle={(event) => {
       if (event.currentTarget.open !== open) onMode(open ? 'gate' : 'iam');
     }}>
-      <summary data-testid="lp-toggle-code">Inspect live AWS IAM JSON, Cedar policy, and 1-hour diff</summary>
+      <summary data-testid="lp-toggle-code">
+        {detailLevel === 'more' ? 'Inspect live AWS IAM JSON, Cedar policy, and 1-hour diff' : 'Inspect technical policy JSON and 1-hour diff'}
+      </summary>
       <div className="lp-editor-grid">
         <div className="lp-eval-editor">
           <div className="lp-editor-bar">
@@ -351,7 +355,8 @@ function PolicyDrawer({ mode, onMode, scenario, setScenario, evaluation }: Workb
   );
 }
 
-export function LandingWorkbench({ mode, onMode }: WorkbenchProps) {
+export function LandingWorkbench({ mode, onMode, detailLevel }: WorkbenchProps) {
+  const more = detailLevel === 'more';
   const blast = mode === 'blast';
   const [scenario, setScenario] = useState(() => loadScenario('wildcard'));
   const [principal, setPrincipal] = useState('ag-02');
@@ -393,7 +398,7 @@ export function LandingWorkbench({ mode, onMode }: WorkbenchProps) {
             </select>
           </label>
           <code className="lp-pill lp-verdict" data-tone={tone} aria-live="polite">
-            {allowed ? '1H READ · ALLOW' : `BLOCKED · ${rule?.rule ?? 'POLICY'}`}
+            {allowed ? '1H READ · ALLOW' : more ? `BLOCKED · ${rule?.rule ?? 'POLICY'}` : 'BLOCKED · Safety check'}
           </code>
         </> : <>
           <label className="lp-inline-field">Principal
@@ -440,13 +445,13 @@ export function LandingWorkbench({ mode, onMode }: WorkbenchProps) {
                   <span className="lp-pill" data-tone={allowed ? 'drifting' : 'locked'}>{allowed ? 'PENDING' : 'BLOCKED'}</span>
                 </div>
                 <div className="lp-dual" aria-live="polite">
-                  <div>AWS IAM engine<strong data-testid="lp-iam-verdict" data-tone={evaluation.verdict === 'ALLOW' ? 'scoped' : 'locked'}>{evaluation.verdict}</strong></div>
-                  <div>Cedar policy engine<strong data-testid="lp-cedar-verdict" data-tone={cedar.verdict === 'ALLOW' ? 'scoped' : 'locked'}>{cedar.verdict}</strong></div>
+                  <div>{more ? 'AWS IAM engine' : 'Cloud permission check'}<strong data-testid="lp-iam-verdict" data-tone={evaluation.verdict === 'ALLOW' ? 'scoped' : 'locked'}>{evaluation.verdict}</strong></div>
+                  <div>{more ? 'Cedar policy engine' : 'Policy boundary check'}<strong data-testid="lp-cedar-verdict" data-tone={cedar.verdict === 'ALLOW' ? 'scoped' : 'locked'}>{cedar.verdict}</strong></div>
                 </div>
                 <div className="lp-provenance">
                   <IconShield />
-                  <span>{rule ? <><code data-tone="locked">{rule.rule}</code> {rule.title}</>
-                    : allowed ? 'All six guardrails pass. Ready for human approval.'
+                  <span>{rule ? <>{more && <><code data-tone="locked">{rule.rule}</code> </>}{rule.title}</>
+                    : allowed ? `All six ${more ? 'guardrails' : 'safety checks'} pass. Ready for human approval.`
                     : evaluation.verdict !== 'ALLOW' ? evaluation.headline : cedar.plainSummary}</span>
                 </div>
                 {!!errors.length && <div role="alert" data-tone="locked">{errors.join(' ')}</div>}
@@ -459,7 +464,7 @@ export function LandingWorkbench({ mode, onMode }: WorkbenchProps) {
               </div>
             </div>
           </div>
-          <PolicyDrawer mode={mode} onMode={onMode} scenario={scenario} setScenario={setScenario} evaluation={evaluation} />
+          <PolicyDrawer mode={mode} onMode={onMode} detailLevel={detailLevel} scenario={scenario} setScenario={setScenario} evaluation={evaluation} />
         </>}
       </div>
     </div>

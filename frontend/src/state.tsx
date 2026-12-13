@@ -13,6 +13,7 @@ import type { ViewId } from './lib/url';
 import type { EvaluationResult, IamWorkbench, Provenance, RuleId } from './lib/iamEvaluator';
 import type { SodResult } from './lib/oktaSod';
 import type { EvidenceBundle } from './lib/evidenceZip';
+import type { DetailLevel } from './lib/storage';
 
 export interface Focus {
   identityId?: string;
@@ -45,6 +46,8 @@ export type InspectorSubject =
   | { kind: 'control'; id: string };
 
 export interface AppState {
+  detailLevel: DetailLevel;
+  setDetailLevel: (level: DetailLevel) => void;
   apiMode: ApiMode | null;
   profileId: string;
   profile: Profile | null;

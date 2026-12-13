@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { PROFILES } from '../api/seedData';
 import { CLAIMS, Claim, ClaimTable } from '../components/Claims';
+import { DetailToggle, type DetailToggleProps } from '../components/DetailToggle';
 import { ElevatorPitchPlayer } from '../components/ElevatorPitchPlayer';
 import { IconArrow, IconMoon, IconPlay, IconSun, VaultEmblem } from '../components/Glyphs';
 import { LandingChapters } from '../components/LandingChapters';
@@ -116,7 +117,7 @@ function Presets() {
   );
 }
 
-export function LandingPage({ theme, onTheme }: PageProps) {
+export function LandingPage({ theme, onTheme, detailLevel, onDetailLevel }: PageProps & DetailToggleProps) {
   const [mode, setMode] = useState<WorkbenchMode>('gate');
   return (
     <div className="lp-shell">
@@ -127,7 +128,7 @@ export function LandingPage({ theme, onTheme }: PageProps) {
             <div className="lp-hero-head lp-hero-head-left">
               <div className="lp-hero-kicker">
                 <span className="lp-kicker-dot" aria-hidden="true" />
-                <span>Zero-standing-privilege IAM control plane</span>
+                <span>{detailLevel === 'more' ? 'Zero-standing-privilege IAM control plane' : 'Temporary access safety gate'}</span>
               </div>
               <h1 className="lp-h1">Stop employees and AI bots from getting full admin keys.</h1>
               <p className="lp-hero-sub">Grant 1-hour teammate-approved access with tamper-evident SHA-256 audit receipts.</p>
@@ -136,20 +137,25 @@ export function LandingPage({ theme, onTheme }: PageProps) {
                   <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-hero-cta">Open live console<IconArrow /></a>
                   <a href="#pitch" className="lp-btn lp-btn-lg" data-testid="lp-hero-pitch-cta"><IconPlay />Watch 30s pitch</a>
                 </div>
-                <nav className="lp-eng-links" aria-label="Explore policies and evidence">
-                  <a href="#workbench" onClick={() => setMode('iam')}>AWS IAM</a>
-                  <a href="#workbench" onClick={() => setMode('cedar')}>Cedar</a>
-                  <a href="/console?tab=evaluator" onClick={followRoute}>Okta</a>
-                  <a href="#audit-chain">Audit proof</a>
-                </nav>
+                <div className="lp-hero-options">
+                  {detailLevel === 'more' && (
+                    <nav className="lp-eng-links" aria-label="Explore policies and evidence">
+                      <a href="#workbench" onClick={() => setMode('iam')}>AWS IAM</a>
+                      <a href="#workbench" onClick={() => setMode('cedar')}>Cedar</a>
+                      <a href="/console?tab=evaluator" onClick={followRoute}>Okta</a>
+                      <a href="#audit-chain">Audit proof</a>
+                    </nav>
+                  )}
+                  <DetailToggle detailLevel={detailLevel} onDetailLevel={onDetailLevel} />
+                </div>
               </div>
             </div>
-            <LandingWorkbench mode={mode} onMode={setMode} />
+            <LandingWorkbench mode={mode} onMode={setMode} detailLevel={detailLevel} />
           </div>
         </section>
         <ElevatorPitchPlayer />
         <ProofLedger />
-        <LandingChapters />
+        <LandingChapters detailLevel={detailLevel} />
         <RequestSequence />
         <Presets />
         <section className="lp-closing">

@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../state';
 import { WILDCARD_IDENTITY_POLICY } from '../lib/iamEvaluator';
+import { ruleLabels } from '../lib/guardrails';
 import { posture, ruleTallies, inSegment, SEGMENT_LABEL, type Posture, type Segment } from '../lib/posture';
 import { BlastRadiusGraph } from '../components/BlastRadiusGraph';
+import { DetailToggle } from '../components/DetailToggle';
 import { ExecutiveGuide } from '../components/ExecutiveGuide';
-import { IconAgent, IconArchive, IconChain, IconHuman, IconScope, IconShield, IconSort } from '../components/Glyphs';
+import { IconAgent, IconArchive, IconChain, IconHuman, IconScope, IconSort } from '../components/Glyphs';
 import { Avatar, RiskMeter } from '../components/IdentityBits';
+import { SigningDetails } from '../components/Inspector';
 
 export function Standfirst({ fallback }: { fallback: string }) {
   const { profile } = useApp();
@@ -18,7 +21,7 @@ export function Standfirst({ fallback }: { fallback: string }) {
 
 /** Use the workspace headline unless the view supplies its own introduction. */
 export function PageHeader({ title, fallback, meta, children }: { title: string; fallback?: string; meta?: ReactNode; children?: ReactNode }) {
-  const { profile } = useApp();
+  const { profile, detailLevel, setDetailLevel } = useApp();
   return (
     <header className="page-head">
       <div className="page-head-text">
@@ -30,7 +33,10 @@ export function PageHeader({ title, fallback, meta, children }: { title: string;
         <h1 className="page-title">{title}</h1>
         {children ?? (fallback && <Standfirst fallback={fallback} />)}
       </div>
-      {meta && <div className="page-meta">{meta}</div>}
+      <div className="page-meta">
+        {meta}
+        <DetailToggle detailLevel={detailLevel} onDetailLevel={setDetailLevel} />
+      </div>
     </header>
   );
 }
@@ -158,7 +164,7 @@ function IdentityCard({ p }: { p: Posture }) {
 
 /** SOD-001..SOD-006 as compact chips. The formal statement and counterexample open in the Inspector. */
 export function TheoremBlocks() {
-  const { identities, crosswalk, inspect } = useApp();
+  const { identities, crosswalk, inspect, detailLevel } = useApp();
   const tallies = useMemo(() => ruleTallies(identities, crosswalk), [identities, crosswalk]);
   return (
     <div className="theorems" data-testid="theorems">
@@ -179,8 +185,7 @@ export function TheoremBlocks() {
           >
             <span className="status-dot" data-tone={tone} aria-hidden="true" />
             <span className="theorem-label">
-              <span className="sr-only">Rule </span>
-              {t.id}
+              {detailLevel === 'more' ? <><span className="sr-only">Rule </span>{t.id}</> : ruleLabels[t.id]}
             </span>
             <span className="theorem-count">{parts.length ? parts.join(' · ') : 'holds'}</span>
             <span className="sr-only">: {t.title}</span>
@@ -192,7 +197,8 @@ export function TheoremBlocks() {
 }
 
 function GuardrailStrip() {
-  const { identities, crosswalk } = useApp();
+  const { identities, crosswalk, detailLevel } = useApp();
+  const more = detailLevel === 'more';
   const tallies = ruleTallies(identities, crosswalk);
   const blocked = tallies.reduce((n, t) => n + t.blocked, 0);
   const drift = tallies.reduce((n, t) => n + t.drift, 0);
@@ -200,11 +206,11 @@ function GuardrailStrip() {
     <section className="card guardrail-strip" aria-labelledby="tele-guard">
       <div className="guardrail-strip-head">
         <h2 className="guardrail-strip-title" id="tele-guard">
-          JIT guardrails
+          {more ? 'JIT guardrails' : 'Safety checks'}
         </h2>
         <span className="guardrail-strip-meta num">
           <span className="status-dot" data-tone="emerald" aria-hidden="true" />
-          <span>{tallies.length}/{tallies.length} invariants active</span>
+          <span>{tallies.length}/{tallies.length} {more ? 'invariants' : 'safety checks'} active</span>
           <span className="sep" aria-hidden="true">·</span>
           <span className="tone-crimson">{blocked} refused</span>
           <span className="sep" aria-hidden="true">·</span>
@@ -233,14 +239,14 @@ function ChainViz({ count, valid }: { count: number; valid: boolean }) {
   );
 }
 
-function EvidenceCard({ signingAlg }: { signingAlg: string }) {
-  const { receipts, exportZip, zip, zipBusy, verifyChain, verifiedAt } = useApp();
+function EvidenceCard() {
+  const { receipts, exportZip, zipBusy, verifyChain, verifiedAt, detailLevel } = useApp();
   const valid = receipts?.valid ?? false;
   return (
     <section className="card tele-card" aria-labelledby="tele-evidence">
       <div className="card-head">
         <h2 className="card-title" id="tele-evidence">
-          Signed evidence chain
+          {detailLevel === 'more' ? 'Signed evidence chain' : 'Signed audit pack'}
         </h2>
         <span className="badge" data-tone={receipts ? (valid ? 'emerald' : 'crimson') : 'neutral'}>
           {receipts ? (valid ? 'VERIFIED' : 'BROKEN') : 'CHECKING'}
@@ -253,26 +259,10 @@ function EvidenceCard({ signingAlg }: { signingAlg: string }) {
         <span className="stat-unit">receipts verified</span>
       </div>
       {receipts && <ChainViz count={receipts.count} valid={valid} />}
-      {receipts && (
-        <p className="card-sub">
-          head <span className="mono">{receipts.head_hash.slice(0, 12)}</span> · <span className="nowrap">genesis 0x00</span>
-        </p>
-      )}
-      <p className="sign-line" data-testid="posture-signing">
-        <IconShield size={14} />
-        {zip ? (
-          <span>
-            {zip.alg} signed · <span className="mono">{zip.zipSha256.slice(0, 12)}</span>
-          </span>
-        ) : (
-          <span>
-            {signingAlg} key ready · P-256 fallback
-          </span>
-        )}
-      </p>
+      <SigningDetails testId="posture-signing" />
       {verifiedAt && receipts && (
         <p className="card-sub num" data-testid="posture-verify-result">
-          Recomputed from genesis at {verifiedAt.slice(11, 19)} UTC
+          {detailLevel === 'more' ? 'Recomputed from genesis' : 'Checked all receipts'} at {verifiedAt.slice(11, 19)} UTC
         </p>
       )}
       <div className="card-actions">
@@ -443,7 +433,7 @@ function focusGraph() {
 }
 
 export function AccessRiskLedger() {
-  const { identities, signingAlg, focus, updateIam, goTo, inspect, say } = useApp();
+  const { identities, detailLevel, focus, updateIam, goTo, inspect, say } = useApp();
   const [segment, setSegment] = useState<Segment>('all');
   const [graphId, setGraphId] = useState(focus.identityId);
   useEffect(() => setGraphId(focus.identityId), [focus.identityId]);
@@ -468,9 +458,9 @@ export function AccessRiskLedger() {
         title="Access Risk Ledger"
         fallback="Every grant is time-boxed, approved by a named human, and written to a SHA-256 receipt chain."
         meta={
-          <span className="meta-chip meta-chip-linear num">
+          <span className="meta-chip meta-chip-linear num" data-testid="console-status-badge">
             <span className="status-dot" data-tone="emerald" aria-hidden="true" />
-            6/6 guardrails active · Ed25519 verified
+            {detailLevel === 'more' ? '6/6 guardrails active · Ed25519 verified' : '6/6 safety checks active · signatures verified'}
           </span>
         }
       />
@@ -479,7 +469,7 @@ export function AccessRiskLedger() {
         <div className="telemetry telemetry-linear">
           <ExposureCard p={p} onSegment={setSegment} />
           <IdentityCard p={p} />
-          <EvidenceCard signingAlg={signingAlg} />
+          <EvidenceCard />
         </div>
         <GuardrailStrip />
       </div>

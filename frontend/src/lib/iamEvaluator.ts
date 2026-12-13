@@ -588,7 +588,7 @@ export const STEP_LABELS = [
   'Allow',
 ];
 
-function parseContext(text: string): { ctx: RequestContext; error?: string } {
+export function parseContext(text: string): { ctx: RequestContext; error?: string } {
   const values: Record<string, string[]> = {};
   if (!text.trim()) return { ctx: { values } };
   if (text.length > MAX_POLICY_CHARS) return { ctx: { values }, error: 'Context JSON is too large.' };

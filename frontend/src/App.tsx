@@ -8,10 +8,11 @@ import { FOLDER_LABEL, initialTheme, initialView, readParam, writeParams, type T
 import { LAYER_ORDER, SEED_AS_OF, WILDCARD_IDENTITY_POLICY, evaluateWorkbench, seedWorkbench, type IamWorkbench, type LayerId } from './lib/iamEvaluator';
 import { SEED_OKTA, SEED_PAIRS, evaluateSod } from './lib/oktaSod';
 import { buildEvidenceBundle, downloadBytes, forgetSigningKey, type EvidenceBundle } from './lib/evidenceZip';
-import { SEED, broadcast, idbGet, idbPut, onStorageMode, onSync, readLocal, storageMode, wipeAll, writeLocal } from './lib/storage';
+import { SEED, broadcast, idbGet, idbPut, onStorageMode, onSync, readLocal, storageMode, wipeAll, writeLocal, type DetailLevel } from './lib/storage';
 import { downloadText } from './lib/format';
 import { navCounts, probeSigningAlg } from './lib/posture';
 import { CommandBar, NavDrawer, RailContent } from './components/Chrome';
+import type { DetailToggleProps } from './components/DetailToggle';
 import { Inspector } from './components/Inspector';
 import { EvalStatus, Walkthrough } from './components/Dialogs';
 import { AccessRiskLedger } from './views/AccessRiskLedger';
@@ -77,6 +78,11 @@ function readRoute() {
 export function App() {
   const [route, setRoute] = useState(readRoute);
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [detailLevel, setDetailLevel] = useState<DetailLevel>(() => readLocal().detailLevel ?? 'less');
+  useLayoutEffect(() => {
+    document.documentElement.dataset.detailLevel = detailLevel;
+    writeLocal({ detailLevel });
+  }, [detailLevel]);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     writeLocal({ theme });
@@ -95,11 +101,11 @@ export function App() {
     writeParams({ theme: next });
   }
   return route === null
-    ? <LandingPage theme={theme} onTheme={onTheme} />
-    : <ControlPlaneApp key={route} theme={theme} onTheme={onTheme} />;
+    ? <LandingPage theme={theme} onTheme={onTheme} detailLevel={detailLevel} onDetailLevel={setDetailLevel} />
+    : <ControlPlaneApp key={route} theme={theme} onTheme={onTheme} detailLevel={detailLevel} onDetailLevel={setDetailLevel} />;
 }
 
-function ControlPlaneApp({ theme, onTheme }: { theme: Theme; onTheme: () => void }) {
+function ControlPlaneApp({ theme, onTheme, detailLevel, onDetailLevel }: DetailToggleProps & { theme: Theme; onTheme: () => void }) {
   const local = useMemo(readLocal, []);
   const [railCollapsed, setRailCollapsed] = useState<boolean>(local.railCollapsed ?? false);
   const [view, setView] = useState<ViewId>(initialView);
@@ -281,6 +287,7 @@ function ControlPlaneApp({ theme, onTheme }: { theme: Theme; onTheme: () => void
   /* Cross-tab sync --------------------------------------------------- */
   const applySeedLocally = useCallback(() => {
     window.clearTimeout(wbTimer.current);
+    onDetailLevel('less');
     resetEngine();
     forgetSigningKey();
     setWorkbench(seedWorkbenchState());
@@ -288,7 +295,7 @@ function ControlPlaneApp({ theme, onTheme }: { theme: Theme; onTheme: () => void
     setZip(null);
     setFreshSeq(null);
     setVerifiedAt(null);
-  }, []);
+  }, [onDetailLevel]);
 
   useEffect(
     () =>
@@ -493,6 +500,8 @@ function ControlPlaneApp({ theme, onTheme }: { theme: Theme; onTheme: () => void
   const signingAlg = zip ? (zip.alg === 'Ed25519' ? 'Ed25519' : 'ECDSA P-256') : signingProbe;
 
   const ctx: AppState = {
+    detailLevel,
+    setDetailLevel: onDetailLevel,
     apiMode,
     profileId,
     profile,

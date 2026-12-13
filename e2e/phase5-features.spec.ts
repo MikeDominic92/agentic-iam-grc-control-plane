@@ -162,11 +162,16 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
     await byId('guide-step-block').click();
     await expect(byId('view-evaluator')).toBeVisible();
     await expect(byId('inspector')).toBeVisible();
+    await expect(byId('inspector-verdict')).toContainText('Blocked before human review');
+    await expect(byId('inspector-verdict')).toContainText('No wildcards');
+    await expect(byId('inspector-diff')).toBeHidden();
+    await byId('inspector-detail-toggle').click();
     await expect(byId('inspector-verdict')).toContainText('EXPLICIT_DENY');
     await expect(byId('inspector-verdict')).toContainText('SOD-001');
     await expect(byId('inspector-provenance-pattern')).toHaveText('*:*');
     await expect(byId('inspector-diff')).toContainText('1h');
     await closeInspector(page);
+    await byId('detail-level-less').click();
   });
 
   const presets = {
@@ -239,6 +244,15 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
     await expect(page).toHaveURL(/[?&]tab=architecture\b/);
     await expect(byId('view-architecture')).toBeVisible();
     await expect(byId('bitemporal-replay')).toBeVisible();
+    const title = page.locator('#bitemporal-title');
+    await expect(title).toHaveText('Time-Travel Access Replay');
+    await expect(byId('bitemporal-l-slider')).toHaveAccessibleName('Past access date');
+    await expect(slider).toHaveAccessibleName('Audit log step');
+    await expect(byId('bitemporal-kpis')).toContainText('Verified from genesis');
+    await byId('detail-level-more').click();
+    await expect(title).toHaveText('Dual-Axis Bitemporal (L, K) Replay');
+    await expect(byId('bitemporal-l-slider')).toHaveAccessibleName('Valid time (L)');
+    await expect(slider).toHaveAccessibleName('Ledger sequence (K)');
     await expect(badge).toHaveText('VERIFIED');
     await expect(byId('bitemporal-kpis')).toContainText('Recomputed SHA-256 links 1..K from genesis');
     const liveTime = await l.innerText();

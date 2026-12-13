@@ -41,16 +41,18 @@ async function audit(page: Page, mobile: boolean) {
     };
     const label = (el: Element) => el.getAttribute('data-testid') || el.getAttribute('aria-label') || (el.textContent || '').trim().slice(0, 32) || el.tagName;
     const small: string[] = [];
-    if (isMobile) {
-      for (const el of Array.from(document.querySelectorAll('button, select, a[href], input, textarea, summary, [role="button"]'))) {
-        if (!visible(el)) continue;
-        const input = el as HTMLInputElement;
-        if (input.type === 'hidden' || input.type === 'file') continue;
-        // A checkbox's tap target is its wrapping label.
-        const target = (input.type === 'checkbox' || input.type === 'radio') && el.closest('label') ? el.closest('label')! : el;
-        const r = target.getBoundingClientRect();
-        if (r.width < 44 || r.height < 44) small.push(`${label(el)} ${r.width}x${r.height}px`);
-      }
+    const targets = isMobile
+      ? 'button, select, a[href], input, textarea, summary, [role="button"]'
+      : '.detail-toggle button, [data-testid="inspector-detail-toggle"]';
+    const minimum = isMobile ? 44 : 24;
+    for (const el of document.querySelectorAll(targets)) {
+      if (!visible(el)) continue;
+      const input = el as HTMLInputElement;
+      if (input.type === 'hidden' || input.type === 'file') continue;
+      // A checkbox's tap target is its wrapping label.
+      const target = (input.type === 'checkbox' || input.type === 'radio') && el.closest('label') ? el.closest('label')! : el;
+      const r = target.getBoundingClientRect();
+      if (r.width < minimum || r.height < minimum) small.push(`${label(el)} ${r.width}x${r.height}px`);
     }
     const bar = document.querySelector('[data-testid="command-bar"]') ?? document.querySelector('.lp-nav');
     if (!bar) throw new Error('Missing navigation bar');
@@ -126,6 +128,7 @@ for (const theme of THEMES) {
 
       await page.setViewportSize(f);
       const views: Record<string, unknown> = {};
+      const moreViews: Record<string, unknown> = {};
       const axeViolations = [];
       for (const v of VIEWS) {
         if (v === 'landing' || v === 'entitlements') {
@@ -151,6 +154,7 @@ for (const theme of THEMES) {
           await folder(page, v);
         }
         if (mobile && v !== 'landing') await expect(page.getByTestId('nav-drawer')).toBeHidden();
+        await expect(page.getByTestId('detail-level-less')).toHaveAttribute('aria-pressed', 'true');
         await page.evaluate(() => window.scrollTo(0, 0));
         const a = await audit(page, mobile);
         views[v] = a;
@@ -182,6 +186,35 @@ for (const theme of THEMES) {
         expect(a.computed.body).toContain('IBM Plex Sans');
         expect(a.computed.mono).toContain('Fira Code');
         expect(a.command_bar_glass).toBe('none');
+
+        const checkMore = f.width === 320 || f.width === 390 || (f.width === 1440 && theme === 'dark');
+        if (checkMore && ['landing', 'entitlements', 'architecture', 'inspector'].includes(v)) {
+          const drawerToggle = page.getByTestId('inspector-detail-toggle');
+          await (v === 'inspector' ? drawerToggle : page.getByTestId('detail-level-more')).click();
+          await expect(page.getByTestId('detail-level-more')).toHaveAttribute('aria-pressed', 'true');
+          if (v === 'architecture') await page.getByTestId('bitemporal-milestone-orphaned-read').click();
+          await page.mouse.move(0, 0);
+          await page.evaluate(() => {
+            window.scrollTo(0, 0);
+            const finite = document.getAnimations().filter((anim) => anim.effect?.getComputedTiming().iterations !== Infinity);
+            return Promise.all(finite.map((anim) => anim.finished.catch(() => undefined)));
+          });
+          const more = await audit(page, mobile);
+          moreViews[v] = more;
+          axeViolations.push(...await scanAccessibility(page, frame, `${v}-more`));
+          expect.soft(more.horizontal_overflow_px, `${context} more overflow`).toBe(0);
+          expect.soft(more.small_touch_targets, `${context} more touch targets`).toEqual([]);
+          expect.soft(more.clipped_command_bar, `${context} more command bar`).toEqual([]);
+          if (f.width === 1440) {
+            if (v === 'landing') await screenshot('-landing-more');
+            if (v === 'entitlements') await screenshot('-more');
+            if (v === 'inspector') await screenshot('-inspector-more');
+            if (v === 'architecture') await screenshot('-replay-more', '#bitemporal-replay');
+          }
+          await (v === 'inspector' ? drawerToggle : page.getByTestId('detail-level-less')).click();
+          await expect(page.getByTestId('detail-level-less')).toHaveAttribute('aria-pressed', 'true');
+          await page.evaluate(() => window.scrollTo(0, 0));
+        }
 
         if (v === 'landing') {
           if (keyDevice && !(f.width === 320 && theme === 'dark')) await screenshot('-landing');
@@ -221,6 +254,7 @@ for (const theme of THEMES) {
         bad_responses: g.badResponses,
         axe_violations: axeViolations,
         views,
+        moreViews,
       });
       expect(axeViolations, JSON.stringify(axeViolations, null, 2)).toEqual([]);
       expect(g.consoleErrors.concat(g.pageErrors, g.external, g.badResponses)).toEqual([]);

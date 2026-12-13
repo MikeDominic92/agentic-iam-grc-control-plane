@@ -18,6 +18,8 @@ export const LS_KEY = 'aegisjit:v1:state';
 export const DB_NAME = 'aegisjit-vault-v1';
 export const CHANNEL = 'aegisjit-sync';
 
+export type DetailLevel = 'less' | 'more';
+
 export interface StoredKey {
   alg: 'Ed25519' | 'ECDSA-P256-SHA256';
   privateKey: CryptoKey;
@@ -28,6 +30,7 @@ export interface LocalState {
   v: 1;
   seed: typeof SEED;
   theme?: 'light' | 'dark';
+  detailLevel?: DetailLevel;
   railCollapsed?: boolean;
   workbench?: unknown;
   remediation?: Record<string, string>;
@@ -62,7 +65,7 @@ export function onStorageMode(fn: (m: StorageMode, reason: string) => void): () 
 /* ------------------------------------------------------------------ */
 
 export function readLocal(): LocalState {
-  const fresh: LocalState = { v: 1, seed: SEED };
+  const fresh: LocalState = { v: 1, seed: SEED, detailLevel: 'less' };
   try {
     const raw = window.localStorage.getItem(LS_KEY);
     if (!raw) return fresh;
@@ -74,6 +77,7 @@ export function readLocal(): LocalState {
       v: 1,
       seed: SEED,
       theme: p.theme === 'dark' || p.theme === 'light' ? p.theme : undefined,
+      detailLevel: p.detailLevel === 'more' ? 'more' : 'less',
       railCollapsed: typeof p.railCollapsed === 'boolean' ? p.railCollapsed : undefined,
       workbench: p.workbench,
       remediation: p.remediation && typeof p.remediation === 'object' ? p.remediation : undefined,

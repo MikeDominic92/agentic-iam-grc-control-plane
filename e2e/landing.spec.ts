@@ -41,6 +41,30 @@ test('Landing page blast radius graph, 30s demo, audit chain, footer links, and 
   const iam = page.getByTestId('lp-iam-verdict');
   const cedar = page.getByTestId('lp-cedar-verdict');
   const scenario = page.getByTestId('lp-scenario-select');
+  const less = page.getByTestId('detail-level-less');
+  const more = page.getByTestId('detail-level-more');
+  await expect(page.getByTestId('detail-level-toggle')).toHaveAccessibleName('Detail level');
+  await expect(less).toHaveAttribute('aria-pressed', 'true');
+  await expect(more).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.lp-hero-kicker')).toHaveText('Temporary access safety gate');
+  await expect(page.getByRole('tab', { name: '4h max limit', exact: true })).toBeVisible();
+  await expect(page.locator('.lp-rules')).not.toContainText(/SOD-002|Mapped controls|Action\(g\)/);
+  await expect(page.locator('.lp-narrative')).toContainText('Receipt fingerprint');
+  await expect(workbench.locator('.lp-verdict')).toHaveText('BLOCKED · Safety check');
+  await expect(workbench.locator('.lp-dual')).toContainText('Cloud permission check');
+  await expect(workbench.locator('.lp-dual')).toContainText('Policy boundary check');
+  await expect(workbench.locator('.lp-provenance')).not.toContainText('SOD-001');
+  await expect(page.getByTestId('lp-toggle-code')).toHaveText('Inspect technical policy JSON and 1-hour diff');
+  await expect(iam).toHaveText('EXPLICIT_DENY');
+  await expect(cedar).toHaveText('DENY');
+  await more.click();
+  await expect(more).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.lp-hero-kicker')).toHaveText('Zero-standing-privilege IAM control plane');
+  await expect(workbench.locator('.lp-verdict')).toHaveText('BLOCKED · SOD-001');
+  await expect(workbench.locator('.lp-dual')).toContainText('AWS IAM engine');
+  await expect(workbench.locator('.lp-dual')).toContainText('Cedar policy engine');
+  await expect(workbench.locator('.lp-provenance code')).toHaveText('SOD-001');
+  await expect(page.getByTestId('lp-toggle-code')).toHaveText('Inspect live AWS IAM JSON, Cedar policy, and 1-hour diff');
   await expect(scenario).toHaveValue('wildcard');
   await expect(iam).toHaveText('EXPLICIT_DENY');
   await expect(cedar).toHaveText('DENY');
@@ -128,6 +152,9 @@ test('Landing page blast radius graph, 30s demo, audit chain, footer links, and 
   await rule.click();
   await expect(rule).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#lp-rule h3')).toHaveText('Every elevation expires within four hours');
+  await expect(page.locator('#lp-rule')).toContainText('Mapped controls · NIST AC-2(2)');
+  await expect(page.locator('.lp-replay')).toContainText('Valid time (L)');
+  await expect(page.locator('.lp-replay')).toContainText('Ledger sequence (K)');
 
   const valid = page.getByRole('slider', { name: 'Past access date' });
   const ledger = page.getByRole('slider', { name: 'Audit ledger step' });
@@ -136,6 +163,7 @@ test('Landing page blast radius graph, 30s demo, audit chain, footer links, and 
   await expect(valid).toHaveAttribute('aria-valuetext', 'Pre-leaver baseline');
   await ledger.press('Home');
   await expect(ledger).toHaveValue('0');
+  await expect(page.locator('.lp-narrative')).toContainText('Ledger hash at step 0');
   await expect(page.locator('.lp-narrative code')).toHaveText('0000000000000000');
 
   await page.locator('.lp-chain').scrollIntoViewIfNeeded();
@@ -167,9 +195,19 @@ test('Landing page blast radius graph, 30s demo, audit chain, footer links, and 
   await page.getByTestId('lp-hero-cta').click();
   await expect(page).toHaveURL(url => url.pathname === '/console' && !url.searchParams.has('profile'));
   await ready(page);
+  await expect(more).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('console-status-badge')).toContainText('Ed25519 verified');
+  await page.reload();
+  await ready(page);
+  await expect(more).toHaveAttribute('aria-pressed', 'true');
+  await less.click();
+  await expect(page.getByTestId('console-status-badge')).toContainText('6/6 safety checks active');
   await page.goBack();
   await expect(page).toHaveURL(url => url.pathname === '/');
   await expect(page.getByTestId('lp-workbench')).toBeVisible();
+  await expect(less).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.lp-hero-kicker')).toHaveText('Temporary access safety gate');
+  await expect(page.getByRole('tab', { name: '4h max limit', exact: true })).toBeVisible();
   await page.goForward();
   await expect(page).toHaveURL(url => url.pathname === '/console' && !url.searchParams.has('profile'));
   await ready(page);

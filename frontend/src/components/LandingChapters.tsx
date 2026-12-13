@@ -3,30 +3,25 @@ import { mockApi } from '../api/mockEngine';
 import { DEFAULT_PROFILE } from '../api/seedData';
 import type { IdentitiesResponse, ReceiptsVerifyResponse } from '../api/types';
 import { buildBitemporalMilestones, evaluateBitemporalSlice } from '../lib/bitemporalReplay';
-import { THEOREMS, proofFor } from '../lib/guardrails';
+import { THEOREMS, proofFor, ruleLabels } from '../lib/guardrails';
+import type { DetailLevel } from '../lib/storage';
 import { DivergenceTimeline } from './BitemporalReplay';
 import { SealGlyph } from './Glyphs';
 import { onTabKey } from './LandingWorkbench';
 
-const ruleLabels = {
-  'SOD-001': 'No wildcards',
-  'SOD-002': '4h max limit',
-  'SOD-003': 'Peer approval',
-  'SOD-004': 'No departed',
-  'SOD-005': 'Tenant bound',
-  'SOD-006': 'Fresh proof',
-};
+type ChapterProps = { identities: IdentitiesResponse; detailLevel: DetailLevel };
 
-function RuleExplorer({ identities }: { identities: IdentitiesResponse }) {
+function RuleExplorer({ identities, detailLevel }: ChapterProps) {
+  const more = detailLevel === 'more';
   const [active, setActive] = useState(THEOREMS[0]);
   const rules = useMemo(() => {
     const crosswalk = mockApi.crosswalk(DEFAULT_PROFILE);
     return THEOREMS.map((rule) => {
-      const proof = proofFor(rule.id, identities, crosswalk);
+      const proof = proofFor(rule.id, identities, crosswalk, detailLevel);
       const tone = proof.subjects.length ? 'crimson' : proof.tripped ? 'amber' : 'emerald';
       return { rule, proof, tone };
     });
-  }, [identities]);
+  }, [identities, detailLevel]);
   const { proof } = rules.find(({ rule }) => rule === active)!;
   return (
     <div className="lp-chapter-stage lp-rules">
@@ -36,25 +31,26 @@ function RuleExplorer({ identities }: { identities: IdentitiesResponse }) {
             aria-description={tone === 'crimson' ? 'Request refused' : tone === 'amber' ? 'Drift detected' : 'Rule holds'}
             tabIndex={active === rule ? 0 : -1} onClick={() => setActive(rule)}>
             <span aria-hidden="true" className="status-dot" data-tone={tone} />
-            <code>{rule.id}</code>
+            {more && <code>{rule.id}</code>}
             <span>{ruleLabels[rule.id]}</span>
           </button>
         ))}
       </div>
       <div className="lp-rule-pane" id="lp-rule" role="tabpanel" aria-labelledby={active.id} tabIndex={0} aria-live="polite">
-        <h3>{active.title}</h3>
-        <p>{active.statement}</p>
+        <h3>{more ? active.title : ruleLabels[active.id]}</h3>
+        <p>{more ? active.statement : active.summary}</p>
         <div className="lp-rule-proof">
           <strong>Workspace proof · Live rules</strong>
           <p>{proof.text}</p>
         </div>
-        <span>Mapped controls · {active.refs.join(', ')}</span>
+        {more && <span>Mapped controls · {active.refs.join(', ')}</span>}
       </div>
     </div>
   );
 }
 
-function Replay({ identities, chain }: { identities: IdentitiesResponse; chain: ReceiptsVerifyResponse }) {
+function Replay({ identities, chain, detailLevel }: ChapterProps & { chain: ReceiptsVerifyResponse }) {
+  const more = detailLevel === 'more';
   const [valid, setValid] = useState(2);
   const [knowledge, setKnowledge] = useState(6);
   const milestones = useMemo(() => buildBitemporalMilestones(identities), [identities]);
@@ -64,18 +60,18 @@ function Replay({ identities, chain }: { identities: IdentitiesResponse; chain: 
   return (
     <div className="lp-chapter-stage lp-replay">
       <label>
-        <span>Past access date</span><time>{milestone.iso}</time>
+        <span>{more ? 'Valid time (L)' : 'Past access date'}</span><time>{milestone.iso}</time>
         <input type="range" aria-label="Past access date" min={0} max={milestones.length - 1} value={valid}
           aria-valuetext={milestone.label} onChange={(e) => setValid(e.target.valueAsNumber)} />
         <span>Who held access on this date</span>
       </label>
       <label>
-        <span>Audit ledger step</span><span>{knowledge} / {chain.count}</span>
+        <span>{more ? 'Ledger sequence (K)' : 'Audit ledger step'}</span><span>{knowledge} / {chain.count}</span>
         <input type="range" aria-label="Audit ledger step" min={0} max={chain.count} value={knowledge}
           onChange={(e) => setKnowledge(e.target.valueAsNumber)} />
         <span>What the audit log had recorded</span>
       </label>
-      <DivergenceTimeline index={valid} lastIndex={milestones.length - 1} snapshot={snapshot} />
+      <DivergenceTimeline index={valid} lastIndex={milestones.length - 1} snapshot={snapshot} detailLevel={detailLevel} />
       <div className="lp-snapshot" aria-live="polite">
         <div className="lp-blast-metrics">
           <div>Active grants on date<strong>{snapshot.activeGrantsAtL}</strong></div>
@@ -88,7 +84,7 @@ function Replay({ identities, chain }: { identities: IdentitiesResponse; chain: 
             <h3>{discrepancy.title}</h3>
             <p>{discrepancy.detail}</p>
           </>}
-          <span>Ledger hash at step {knowledge} · <code>{snapshot.headHashAtK.slice(0, 16)}</code></span>
+          <span>{more ? `Ledger hash at step ${knowledge}` : 'Receipt fingerprint'} · <code>{snapshot.headHashAtK.slice(0, 16)}</code></span>
         </div>
       </div>
     </div>
@@ -217,7 +213,7 @@ function ChainVerifier({ chain, requests, recompute }: {
   );
 }
 
-export function LandingChapters() {
+export function LandingChapters({ detailLevel }: { detailLevel: DetailLevel }) {
   const identities = useMemo(() => mockApi.identities(DEFAULT_PROFILE), []);
   const [chain, setChain] = useState(() => mockApi.verifyReceipts());
   return (
@@ -228,14 +224,14 @@ export function LandingChapters() {
             <h2>Refuse toxic access before an approver sees it.</h2>
             <p>Six deterministic invariants run ahead of every human queue. Wildcard scopes, long durations, self-approvals, departed accounts, cross-tenant tokens, and expired evidence stop at the gate with an exact rule citation.</p>
           </div>
-          <RuleExplorer identities={identities} />
+          <RuleExplorer identities={identities} detailLevel={detailLevel} />
         </article>
         <article className="lp-chapter lp-chapter--reverse">
           <div className="lp-chapter-copy">
             <h2>Prove what access existed and when you knew.</h2>
             <p>Auditors ask two separate questions: who held live access on a past date, and what the audit log knew when the review closed. Scrub the access date and audit ledger step independently to catch orphaned leaver access.</p>
           </div>
-          <Replay identities={identities} chain={chain} />
+          <Replay identities={identities} chain={chain} detailLevel={detailLevel} />
         </article>
         <article id="audit-chain" className="lp-chapter">
           <div className="lp-chapter-copy">

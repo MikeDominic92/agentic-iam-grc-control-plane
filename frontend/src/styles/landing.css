@@ -168,7 +168,16 @@
 .lp-hero-cta, .lp-eng-links { display: flex; align-items: center; justify-content: flex-start; }
 .lp-hero-cta { gap: 12px; margin-top: 0; }
 .lp-hero-cta .lp-btn:not(.lp-btn-primary) { background: var(--surface); }
-.lp-eng-links { gap: 16px; margin-top: 0; }
+.lp-hero-options {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  max-width: 100%;
+  margin-left: auto;
+}
+.lp-eng-links { flex-wrap: wrap; gap: 16px; margin-top: 0; }
 .lp-eng-links a {
   display: inline-flex;
   align-items: center;
@@ -645,7 +654,7 @@
 .lp-rules .status-dot { width: 6px; height: 6px; box-shadow: none; }
 .lp-rules .status-dot[data-tone='amber'] { background: var(--amber-ink); }
 .lp-rules button code { font-size: 0.8125rem; font-weight: 600; }
-.lp-rules button span:last-child { grid-column: 1 / -1; }
+.lp-rules button code + span { grid-column: 1 / -1; }
 .lp-rules button + button { border-top: 1px solid var(--rule); }
 .lp-rules button[aria-selected='true'] { background-color: var(--accent-wash); color: var(--accent); font-weight: 600; }
 .lp-rule-pane { padding: clamp(16px, 2vw, 28px); align-self: center; }
@@ -881,6 +890,9 @@
   .lp-expiry { flex: none; }
 }
 @media (max-width: 1099px) {
+  .lp-hero-bar, .lp-hero-options { column-gap: 12px; }
+  .lp-eng-links { gap: 10px; }
+  .lp-eng-links a + a::before { left: -6px; }
   .lp-approver { flex-wrap: wrap; }
   .lp-approver > span:first-of-type { flex: 1; }
 }
@@ -1001,8 +1013,6 @@
   .lp-request span { font-size: 0.75rem; }
   .lp-zone-detail { font-size: 12px; letter-spacing: -0.025em; }
   .lp-nav-actions .lp-btn, .lp-hero-cta .lp-btn { padding-inline: 7px; }
-  .lp-eng-links { gap: 10px; }
-  .lp-eng-links a + a::before { left: -6px; }
   .lp-stage-bar { padding-inline: 10px; }
   .lp-stage-bar .lp-seg button { padding-inline: 3px; }
 }
