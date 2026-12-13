@@ -1,36 +1,36 @@
 WEBVTT
 
 1
-00:00:00.250 --> 00:00:06.363
+00:00:00.250 --> 00:00:05.940
 Aegis replaces standing admin keys with
 one-hour access and live blast-radius maps.
 
 2
-00:00:06.443 --> 00:00:12.875
+00:00:06.220 --> 00:00:12.890
 When an AI agent asks for wildcard admin
 rights, AWS IAM and Cedar block it.
 
 3
-00:00:12.955 --> 00:00:15.885
+00:00:13.060 --> 00:00:16.030
 One click scopes a one-hour
 read-only grant,
 
 4
-00:00:15.945 --> 00:00:19.103
+00:00:16.090 --> 00:00:19.080
 cutting seven zones to three
 as a teammate approves.
 
 5
-00:00:19.183 --> 00:00:22.290
+00:00:19.220 --> 00:00:21.950
 Every action seals into
 tamper-evident receipts,
 
 6
-00:00:22.350 --> 00:00:26.650
+00:00:22.090 --> 00:00:26.820
 verified offline across sixty checks
 with zero wildcard leaks.
 
 7
-00:00:26.730 --> 00:00:29.997
+00:00:26.960 --> 00:00:30.355
 Try the live demo in your browser,
 with no login required.
