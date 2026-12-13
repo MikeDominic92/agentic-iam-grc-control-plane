@@ -24,7 +24,7 @@ export const VERIFY_HTML = `<!doctype html>
   td, th { text-align:left; padding:6px 4px; border-bottom:1px solid var(--rule); vertical-align:top; }
   code { font-family:ui-monospace, monospace; font-size:12px; overflow-wrap:anywhere; }
   .ok { color:var(--allow); font-weight:600; } .bad { color:var(--deny); font-weight:600; }
-  #verdict { font-size:18px; font-weight:700; margin-top:16px; border-left:2px solid var(--accent); padding-left:12px; }
+  #verdict { font-size:18px; font-weight:700; margin-top:16px; padding:10px 12px; border:1px solid var(--rule); border-radius:8px; }
 </style>
 </head>
 <body>

@@ -484,17 +484,6 @@ section,
   font-weight: 600;
 }
 
-.folder[aria-current='page']::before {
-  content: '';
-  position: absolute;
-  left: -12px;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
-}
-
 .folder-glyph {
   flex: none;
   color: var(--muted);
@@ -632,10 +621,6 @@ section,
 .vault[data-rail='collapsed'] .rail .folder {
   justify-content: center;
   padding: 6px 0;
-}
-
-.vault[data-rail='collapsed'] .rail .folder[aria-current='page']::before {
-  left: -10px;
 }
 
 .vault[data-rail='collapsed'] .rail .seal {
@@ -1538,29 +1523,50 @@ section,
 }
 
 .chainviz {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
   height: 16px;
-  display: block;
 }
 
 .chainviz-line {
-  stroke: var(--emerald-line);
-  stroke-width: 2;
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: 1.5px;
+  translate: 0 -50%;
+  background: var(--rule-strong);
 }
 
 .chainviz-node {
-  fill: var(--emerald-wash);
-  stroke: var(--emerald);
-  stroke-width: 1.5;
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2.5px;
+  border: 1.5px solid var(--emerald);
+  background: var(--surface);
 }
 
 .chainviz-node.head {
-  fill: var(--emerald);
+  background: var(--emerald);
+}
+
+.chainviz[data-valid='false'] .chainviz-line {
+  background: var(--crimson-line);
 }
 
 .chainviz[data-valid='false'] .chainviz-node {
-  stroke: var(--crimson);
-  fill: var(--crimson-wash);
+  border-color: var(--crimson);
+  background: var(--surface);
+}
+
+.chainviz[data-valid='false'] .chainviz-node.head {
+  background: var(--crimson);
 }
 
 .sign-line {
@@ -1755,11 +1761,6 @@ section,
 .ledger tr[aria-selected='true'] td,
 .ledger tr[data-focus='true'] td {
   background: var(--accent-wash);
-}
-
-.ledger tr[aria-selected='true'] td:first-child,
-.ledger tr[data-focus='true'] td:first-child {
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .ledger-ids td {
@@ -2085,37 +2086,42 @@ th.num .sort-btn {
 .verdict {
   display: grid;
   gap: 8px;
-  padding: 14px 16px 14px 18px;
-  border: 1px solid var(--crimson-line);
-  background: var(--crimson-wash);
+  padding: 14px 16px;
+  border: 1px solid var(--rule-strong);
+  background: var(--sunken);
   border-radius: var(--radius-ctl);
-  box-shadow: inset 3px 0 0 var(--crimson);
   grid-template-columns: minmax(0, 1fr);
 }
 
 .verdict[data-verdict='IMPLICIT_DENY'],
-.verdict[data-verdict='INDETERMINATE'] {
-  border-color: var(--amber-line);
-  background: var(--amber-wash);
-  box-shadow: inset 3px 0 0 var(--amber);
-}
-
+.verdict[data-verdict='INDETERMINATE'],
 .verdict[data-verdict='ALLOW'] {
-  border-color: var(--emerald-line);
-  background: var(--emerald-wash);
-  box-shadow: inset 3px 0 0 var(--emerald);
+  border-color: var(--rule-strong);
+  background: var(--sunken);
 }
 
 .verdict .notice {
-  color: var(--ink);
+  color: var(--muted);
 }
 
 .verdict-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14px;
   letter-spacing: 0.01em;
   color: var(--crimson-ink);
+}
+
+.verdict-word::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--crimson);
 }
 
 .verdict[data-verdict='IMPLICIT_DENY'] .verdict-word,
@@ -2123,8 +2129,17 @@ th.num .sort-btn {
   color: var(--amber-ink);
 }
 
+.verdict[data-verdict='IMPLICIT_DENY'] .verdict-word::before,
+.verdict[data-verdict='INDETERMINATE'] .verdict-word::before {
+  background: var(--amber);
+}
+
 .verdict[data-verdict='ALLOW'] .verdict-word {
   color: var(--emerald-ink);
+}
+
+.verdict[data-verdict='ALLOW'] .verdict-word::before {
+  background: var(--emerald);
 }
 
 .provenance {
@@ -2587,8 +2602,7 @@ th.num .sort-btn {
 
 .gate[data-ready='true'] {
   border-color: var(--accent-line);
-  background: var(--accent-wash);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--sunken);
 }
 
 .facts {
@@ -2672,7 +2686,6 @@ th.num .sort-btn {
 
 .receipts li[data-fresh='true'] {
   background: var(--emerald-wash);
-  box-shadow: inset 3px 0 0 var(--emerald);
 }
 
 .receipts li[data-fresh='true'] .hashes {
@@ -2886,17 +2899,18 @@ th.num .sort-btn {
 
 .proof-card {
   padding: 12px 14px;
-  border: 1px solid var(--emerald-line);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-ctl);
-  background: var(--emerald-wash);
-  box-shadow: inset 3px 0 0 var(--emerald);
+  background: var(--sunken);
   font-size: 13.5px;
 }
 
-.proof-card[data-tripped='true'] {
-  border-color: var(--crimson-line);
-  background: var(--crimson-wash);
-  box-shadow: inset 3px 0 0 var(--crimson);
+.proof-card .proof-label {
+  color: var(--emerald-ink);
+}
+
+.proof-card[data-tripped='true'] .proof-label {
+  color: var(--crimson-ink);
 }
 
 .proof-label {
@@ -3615,16 +3629,16 @@ th.num .sort-btn {
 }
 
 .folio-linear .chainviz-line {
-  stroke: var(--rule-strong);
+  background: var(--rule-strong);
 }
 
 .folio-linear .chainviz-node {
-  fill: var(--surface);
-  stroke: var(--emerald);
+  background: var(--surface);
+  border-color: var(--emerald);
 }
 
 .folio-linear .chainviz-node.head {
-  fill: var(--emerald);
+  background: var(--emerald);
 }
 
 .folio-linear .tele-card .card-actions .btn {

@@ -218,15 +218,18 @@ function GuardrailStrip() {
 
 function ChainViz({ count, valid }: { count: number; valid: boolean }) {
   const n = Math.min(count, 16);
-  const w = 220;
-  const step = n > 1 ? (w - 12) / (n - 1) : 0;
   return (
-    <svg className="chainviz" viewBox={`0 0 ${w} 16`} preserveAspectRatio="none" role="img" aria-label={`${count} receipts linked from genesis, ${valid ? 'all verified' : 'a link fails'}`} data-valid={valid ? 'true' : 'false'}>
-      <line x1="6" y1="8" x2={6 + step * (n - 1)} y2="8" className="chainviz-line" />
+    <div
+      className="chainviz"
+      role="img"
+      aria-label={`${count} receipts linked from genesis, ${valid ? 'all verified' : 'a link fails'}`}
+      data-valid={valid ? 'true' : 'false'}
+    >
+      <span className="chainviz-line" aria-hidden="true" />
       {Array.from({ length: n }, (_, i) => (
-        <rect key={i} x={6 + step * i - 4} y="4" width="8" height="8" rx="2.5" className={i === n - 1 ? 'chainviz-node head' : 'chainviz-node'} />
+        <span key={i} className={i === n - 1 ? 'chainviz-node head' : 'chainviz-node'} aria-hidden="true" />
       ))}
-    </svg>
+    </div>
   );
 }
 
