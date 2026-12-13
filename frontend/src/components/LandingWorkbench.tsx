@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { mockApi } from '../api/mockEngine';
 import { DEFAULT_PROFILE, MAX_JIT_HOURS } from '../api/seedData';
 import { buildBlastRadius, type BlastGraphModel, type BlastNode } from '../lib/blastRadius';
@@ -165,112 +165,97 @@ function targets(graph: BlastGraphModel) {
   return graph.nodes.filter((node) => node.kind === 'target' && !node.pair);
 }
 
-function zoneLabel(label: string, compact: boolean) {
-  if (label === 'AWS All Accounts (*)') return 'All AWS (*)';
-  const account = /^AWS (Account|Prod) (\d{12})$/.exec(label);
-  if (!account) return label;
-  const prefix = account[1] === 'Prod' ? (compact ? 'Prod ' : 'Prod ' + account[2].slice(0, 4)) : 'AWS ';
-  return prefix + '…' + account[2].slice(-4);
+// Path endpoints follow the centers of four equal rows on the left and three on the right.
+const vaultLayout = [
+  { label: 'AWS All Accounts (*)', plainLabel: 'All AWS accounts', tag: 'Wildcard *:*', path: 'M100 72 C44 72 64 30 0 30' },
+  { label: 'AWS Account 210000000002', plainLabel: 'Platform & Data', tag: 'AWS ...0002', path: 'M100 96 C42 96 50 90 0 90' },
+  { label: 'AWS Account 210000000003', plainLabel: 'Development', tag: 'AWS ...0003', path: 'M100 122 C42 122 50 150 0 150' },
+  { label: 'AWS Account 210000000004', plainLabel: 'Sandbox', tag: 'AWS ...0004', path: 'M100 148 C46 148 64 210 0 210' },
+  { label: 'AWS Prod 210000000001', plainLabel: 'Production', tag: 'AWS ...0001', path: 'M180 76 C236 76 216 40 280 40' },
+  { label: 'Okta Corp', plainLabel: 'Employee sign-in', tag: 'Okta SSO', path: 'M180 108 C234 108 230 120 280 120' },
+  { label: 'Entra Tenant', plainLabel: 'Microsoft directory', tag: 'Entra ID', path: 'M180 142 C236 142 216 200 280 200' },
+];
+
+function tiltVault({ currentTarget, clientX, clientY, pointerType }: PointerEvent<HTMLDivElement>) {
+  if (pointerType === 'touch' || !window.matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return;
+  const { left, top, width, height } = currentTarget.getBoundingClientRect();
+  currentTarget.style.setProperty('--rx', `${5 - 10 * (clientY - top) / height}deg`);
+  currentTarget.style.setProperty('--ry', `${10 * (clientX - left) / width - 5}deg`);
 }
 
-function GateZones({ standing, scoped, allowed, ruleCode, scenario, remaining }: {
+function resetVault({ currentTarget }: PointerEvent<HTMLDivElement>) {
+  currentTarget.style.removeProperty('--rx');
+  currentTarget.style.removeProperty('--ry');
+}
+
+function GateZones({ standing, scoped, allowed, remaining }: {
   standing: BlastGraphModel;
   scoped: BlastGraphModel;
   allowed: boolean;
-  ruleCode?: string;
-  scenario: Scenario;
   remaining: number | null;
 }) {
-  const { beforeTargets, afterTargets, riskBefore, riskAfter } = standing.simulation;
-  const reachable = new Set(targets(scoped).map((node) => node.id));
-  const graph = useRef<SVGSVGElement>(null);
-  const [width, setWidth] = useState(560);
-
-  // Keep the hub and type at their native size. Only the orbit contracts on phones.
-  useLayoutEffect(() => {
-    const svg = graph.current!;
-    const measure = () => setWidth(svg.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(svg);
-    return () => observer.disconnect();
-  }, []);
-
-  // Reserve 104px for the hub plus 22px for gaps and the outer focus outlines.
-  const nodeWidth = Math.max(80, Math.min(132, Math.floor((width - 126) / 2)));
-  const radius = (width - nodeWidth) / 2 - 6;
+  const { beforeTargets, afterTargets } = standing.simulation;
   const nodes = targets(standing);
-  const zones = nodes.map((node, index) => {
-    const angle = index * 2 * Math.PI / nodes.length;
-    const offset = Math.sin(angle);
-    const x = 280 + Math.sign(offset) * Math.max(nodeWidth / 2 + 8, Math.round(radius * Math.abs(offset)));
-    // Offset the top node to leave a gap above the two upper side nodes.
-    const y = index === 0 ? 33 : 169 - Math.round(129 * Math.cos(angle));
-    const labelWidth = y < 100 ? Math.max(96, nodeWidth) : nodeWidth;
-    const shortLabel = zoneLabel(node.label, labelWidth < 118);
+  const reachable = new Set(targets(scoped).map((node) => node.id));
+  const zones = vaultLayout.map(({ label, ...layout }) => {
+    const node = nodes.find((target) => target.label === label)!;
     const offline = allowed && !reachable.has(node.id);
-    const status = !allowed ? 'EXPOSED' : offline ? 'LOCKED' : node.detail === 'AWS IAM' ? '1H READ' : 'SCOPED';
-    const tone = !allowed ? 'locked' : offline ? undefined : 'scoped';
-    const color = !allowed ? 'var(--crimson)' : offline ? 'var(--offline)' : 'var(--emerald)';
-    return { ...node, x, y, labelWidth, shortLabel, offline, status, tone, color };
+    const read = allowed && !offline && node.detail === 'AWS IAM';
+    const status = !allowed ? 'EXPOSED' : offline ? 'SEALED' : read ? '1H READ' : 'SCOPED';
+    const tone = !allowed ? 'locked' : offline ? 'sealed' : 'scoped';
+    return { ...node, ...layout, read, status, tone };
   });
   const [selectedZone, setSelectedZone] = useState(zones[0].id);
   const selected = zones.find((zone) => zone.id === selectedZone)!;
-  const request = scenario.id === 'wildcard'
-    ? <><span className="nowrap">Provisioning Agent (ag-02)</span> requests Full Admin (*:*)</>
-    : scenarios.find((item) => item.id === scenario.id)?.label;
+  const cards = zones.map(({ id, label, plainLabel, tag, detail, status, tone, read }) => (
+    <button key={id} type="button" role="button" className="lp-zone-card" aria-pressed={selectedZone === id}
+      aria-description={`${label} · ${detail}`} data-tone={tone} data-read={read} onClick={() => setSelectedZone(id)}>
+      <strong>{plainLabel}</strong>
+      <code>{tag}</code>
+      <span className="lp-zone-status">{status}</span>
+    </button>
+  ));
+
   return (
     <div className="lp-zones">
       <div className="lp-request">
-        <IconAgent size={26} />
-        <div>
-          <h2>{allowed ? 'Drafted Safe Pass: 1-Hour Read-Only Access' : request}</h2>
-          <p>{allowed
-            ? <>{beforeTargets - afterTargets} broad AWS zones locked out · Risk cut {riskBefore} -&gt; {riskAfter}</>
-            : <>{beforeTargets} cloud zones exposed · Blocked before review by {ruleCode ?? 'policy'}</>}</p>
-        </div>
+        <IconAgent size={18} />
+        <h2>Provisioning Agent</h2>
+        <span>Select a zone for details</span>
       </div>
-      <div className="lp-radial-well">
-        <svg ref={graph} className="lp-radial" data-testid="lp-radial-blast" viewBox="0 0 560 330"
-          preserveAspectRatio="xMidYMid slice" role="group" aria-label="Cloud blast radius. Select a zone for details."
-          textAnchor="middle">
-          <g aria-hidden="true">
-            <ellipse cx="280" cy="165" rx={radius} ry="132" fill="none" stroke="var(--rule)" />
-            <circle cx="280" cy="165" r="65" fill="none" stroke="var(--rule-strong)" strokeDasharray="1 5" />
-            {zones.map(({ id, x, y, color, offline }) => (
-              <line key={id} x1="280" y1="165" x2={x} y2={y} stroke={color} strokeOpacity={allowed ? 1 : 0.72}
-                strokeWidth={offline ? 1 : 1.75} strokeDasharray={offline ? '4 4' : undefined} />
+      <div className="lp-vault-stage" data-testid="lp-radial-blast" role="group"
+        aria-label="Cloud blast radius. Select a zone for details."
+        onPointerMove={tiltVault} onPointerLeave={resetVault} onPointerCancel={resetVault}>
+        <div className="lp-zone-bank">{cards.slice(0, 4)}</div>
+        <div className="lp-vault-core">
+          <svg className="lp-vault-conduits" viewBox="0 0 280 240" preserveAspectRatio="none" aria-hidden="true" fill="none">
+            {zones.map(({ id, path, tone, read }) => (
+              <g key={id} data-tone={tone} data-read={read}>
+                <path d={path} className="lp-conduit-track" />
+                <path d={path} className="lp-conduit-flow" />
+              </g>
             ))}
-          </g>
-          <g className="lp-hub" data-tone={allowed ? 'scoped' : 'locked'}>
-            <circle cx="280" cy="165" r="52" fill="var(--well)" stroke="var(--track)" strokeWidth="3" />
-            <circle cx="280" cy="165" r="52" fill="none" stroke={allowed ? 'var(--emerald)' : 'var(--crimson)'}
-              strokeWidth="3" pathLength={HOUR} strokeDasharray={HOUR} strokeDashoffset={HOUR - (remaining ?? HOUR)} />
-            <text x="280" y="146" fill="var(--ink)">{standing.identityId}</text>
-            <text x="280" y="172" fill="currentColor" fontSize="20" fontWeight="700">{allowed ? afterTargets : beforeTargets} / {beforeTargets}</text>
-            <text x="280" y="193" fill="currentColor">{remaining === null ? 'EXPOSED' : formatExpiry(remaining, true)}</text>
-          </g>
-          {zones.map(({ id, label, shortLabel, detail, status, tone, color, x, y, labelWidth }) => (
-            <g key={id} role="button" tabIndex={0} aria-pressed={selectedZone === id}
-              aria-label={`${shortLabel} ${status}`} aria-description={`${label} · ${detail}`} data-tone={tone}
-              onClick={() => setSelectedZone(id)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  setSelectedZone(id);
-                }
-              }}>
-              <title>{label} · {detail} · {status}</title>
-              <rect x={x - labelWidth / 2} y={y - 25} width={labelWidth} height="50" rx="8" />
-              <text x={x} y={y - 4} fill="var(--ink)" fontSize={labelWidth < 104 ? 13 : 14} fontWeight="600">{shortLabel}</text>{' '}
-              <circle cx={x - status.length * 3.9 - 4} cy={y + 11} r="3" fill={color} />
-              <text x={x + 6} y={y + 16} fill="currentColor" fontFamily="var(--font-mono)">{status}</text>
-            </g>
-          ))}
-        </svg>
+          </svg>
+          <div className="lp-vault-hardware" aria-hidden="true">
+            <svg className="lp-vault-bezel" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+              <circle cx="100" cy="100" r="98" stroke="var(--rule-strong)" />
+              <circle cx="100" cy="100" r="93" pathLength="120" stroke="var(--edge)" strokeWidth="5" strokeDasharray=".22 1.78" />
+              <circle cx="100" cy="100" r="88" stroke="var(--rule-strong)" />
+              <circle cx="100" cy="100" r="98" pathLength="100" stroke="var(--cobalt-stroke)" strokeWidth="2" strokeDasharray="4 21" strokeDashoffset="2" />
+              <path d="M96 7h8l-4 5Z" fill="var(--accent)" />
+            </svg>
+            <img className="lp-vault-img-dark" src="/media/gate-3d/aegis-gate-dark.webp" alt="" aria-hidden="true" width={176} height={176} />
+            <img className="lp-vault-img-light" src="/media/gate-3d/aegis-gate-light.webp" alt="" aria-hidden="true" width={176} height={176} />
+          </div>
+          <code className="lp-vault-status" data-tone={allowed ? 'scoped' : 'locked'}>
+            {standing.identityId} · {allowed ? afterTargets : beforeTargets} of {beforeTargets}
+            {allowed ? ` · ${formatExpiry(remaining ?? HOUR, true)}` : ' EXPOSED'}
+          </code>
+        </div>
+        <div className="lp-zone-bank">{cards.slice(4)}</div>
       </div>
       <div className="lp-zone-detail" aria-live="polite" aria-atomic="true">
-        <strong>{selected.label}</strong> · {selected.detail} · <span data-tone={selected.tone}>{selected.status}</span>
+        <strong>{selected.plainLabel}</strong> · <code>{selected.label}</code> · {selected.detail} · <span data-tone={selected.tone}>{selected.status}</span>
       </div>
     </div>
   );
@@ -280,27 +265,14 @@ function useRemaining(expiresAt: number | null) {
   const [remaining, setRemaining] = useState(HOUR);
   useEffect(() => {
     if (expiresAt === null) return;
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let timer: number;
     const update = () => {
       const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
       setRemaining(seconds);
       if (!seconds) window.clearInterval(timer);
     };
-    function sync() {
-      window.clearInterval(timer);
-      if (motion.matches) setRemaining(HOUR);
-      else {
-        timer = window.setInterval(update, 1000);
-        update();
-      }
-    }
-    sync();
-    motion.addEventListener('change', sync);
-    return () => {
-      window.clearInterval(timer);
-      motion.removeEventListener('change', sync);
-    };
+    const timer = window.setInterval(update, 1000);
+    update();
+    return () => window.clearInterval(timer);
   }, [expiresAt]);
   return expiresAt === null ? null : remaining;
 }
@@ -425,7 +397,7 @@ export function LandingWorkbench({ mode, onMode }: WorkbenchProps) {
             </select>
           </label>
           <code className="lp-pill lp-verdict" data-tone={tone} aria-live="polite">
-            {allowed ? '1H SAFE PASS · ALLOW' : `BLOCKED · ${rule?.rule ?? 'POLICY'}`}
+            {allowed ? '1H READ · ALLOW' : `BLOCKED · ${rule?.rule ?? 'POLICY'}`}
           </code>
         </> : <>
           <label className="lp-inline-field">Principal
@@ -453,12 +425,14 @@ export function LandingWorkbench({ mode, onMode }: WorkbenchProps) {
           <BlastDiagram graph={graph} />
         </> : <>
           <div className="lp-gate-grid">
-            <GateZones standing={standing} scoped={scoped} allowed={allowed} ruleCode={rule?.rule} scenario={scenario} remaining={remaining} />
+            <GateZones standing={standing} scoped={scoped} allowed={allowed} remaining={remaining} />
             <div className="lp-decision">
               <div className="lp-exposure">
                 <div>
-                  <h3>Blast radius exposure</h3>
-                  <p>Risk score {allowed ? gate.riskAfter : gate.riskBefore} / 100 · {allowed ? '0 wildcards' : 'Full company access'}</p>
+                  <h3>{allowed ? 'Read-only access prepared' : 'Administrator access blocked'}</h3>
+                  <p>{allowed
+                    ? <>4 broad AWS zones sealed · Risk {gate.riskAfter} / 100 · Human approval pending</>
+                    : <>AI agent requested full company access · Risk {gate.riskBefore} / 100</>}</p>
                 </div>
                 <strong data-tone={tone}>{allowed ? gate.afterTargets : gate.beforeTargets} of {gate.beforeTargets}</strong>
               </div>
