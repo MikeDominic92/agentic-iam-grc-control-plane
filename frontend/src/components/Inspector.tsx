@@ -70,16 +70,72 @@ function EvidenceSection() {
   );
 }
 
+function verdictTone(v: string): 'emerald' | 'crimson' | 'amber' {
+  return v === 'ALLOW' ? 'emerald' : v === 'EXPLICIT_DENY' ? 'crimson' : 'amber';
+}
+
 function EvaluationBody() {
   const { evaluation: ev, workbench } = useApp();
   const src = statementSource(workbench.iam, ev.winning);
+  const rulesText = ev.guardrails.length ? ev.guardrails.map((g) => g.rule).join(', ') : 'None tripped';
+  const windowText = ev.synthesis
+    ? `1h JIT (expires ${ev.synthesis.notAfter.slice(11, 16)} UTC)`
+    : `${workbench.iam.tuple.durationHours || '1'}h requested`;
+  const principalLabel = workbench.iam.tuple.principalArn.split('/').pop() || workbench.iam.tuple.principalArn;
   return (
     <>
-      <section className="drawer-section">
-        <div className="verdict" data-verdict={ev.verdict} data-testid="inspector-verdict">
-          <span className="verdict-word">{ev.verdict}</span>
-          <p>{ev.headline}</p>
-          {ev.verdict !== ev.awsVerdict && <p className="notice">AWS evaluation alone: {ev.awsVerdict}. The AegisJIT guardrail overlay overrides it.</p>}
+      <section className="drawer-section" data-testid="inspector-verdict">
+        <div className="lin-issue-summary" data-verdict={ev.verdict}>
+          <div className="lin-issue-state">
+            <span className="status-dot" data-tone={verdictTone(ev.verdict)} aria-hidden="true" />
+            <span className="lin-issue-verdict mono">{ev.verdict}</span>
+            {ev.guardrails.length > 0 && <span className="lin-issue-rule mono">{rulesText}</span>}
+          </div>
+          <p className="lin-issue-headline">{ev.headline}</p>
+          {ev.verdict !== ev.awsVerdict && (
+            <p className="lin-issue-note">
+              AWS evaluation alone: {ev.awsVerdict}. The AegisJIT guardrail overlay overrides it.
+            </p>
+          )}
+        </div>
+        <div className="lin-props-panel">
+          <span className="lin-props-head">Properties</span>
+          <dl className="lin-props">
+            <div className="lin-prop">
+              <dt className="lin-prop-k">Verdict</dt>
+              <dd className="lin-prop-v">
+                <span className="status-dot" data-tone={verdictTone(ev.verdict)} aria-hidden="true" />
+                <span className="mono">{ev.verdict}</span>
+              </dd>
+            </div>
+            <div className="lin-prop">
+              <dt className="lin-prop-k">AWS baseline</dt>
+              <dd className="lin-prop-v">
+                <span className="status-dot" data-tone={verdictTone(ev.awsVerdict)} aria-hidden="true" />
+                <span className="mono">{ev.awsVerdict}</span>
+              </dd>
+            </div>
+            <div className="lin-prop">
+              <dt className="lin-prop-k">Guardrail rule</dt>
+              <dd className="lin-prop-v">
+                <span className="status-dot" data-tone={ev.guardrails.length ? 'crimson' : 'emerald'} aria-hidden="true" />
+                <span className="mono">{rulesText}</span>
+              </dd>
+            </div>
+            <div className="lin-prop">
+              <dt className="lin-prop-k">Scoped window</dt>
+              <dd className="lin-prop-v">
+                <span className="status-dot" data-tone={ev.synthesis ? 'emerald' : 'neutral'} aria-hidden="true" />
+                <span className="mono num">{windowText}</span>
+              </dd>
+            </div>
+            <div className="lin-prop">
+              <dt className="lin-prop-k">Principal</dt>
+              <dd className="lin-prop-v">
+                <span className="mono">{principalLabel}</span>
+              </dd>
+            </div>
+          </dl>
         </div>
       </section>
       {ev.winning && (
@@ -119,9 +175,11 @@ function IdentityBody({ id }: { id: string }) {
     );
   }, [who, wild]);
   if (!who) return <p className="notice">Identity not found in this workspace.</p>;
+  const statusTone = who.status === 'active' ? 'emerald' : who.status === 'terminated' ? 'crimson' : 'amber';
+  const riskTone = who.risk_score >= 70 ? 'crimson' : who.risk_score >= 40 ? 'amber' : 'emerald';
   return (
     <>
-      <div className="id-hero">
+      <div className="id-hero lin-id-hero">
         <Avatar who={who} />
         <div className="id-hero-text">
           <span className="id-hero-name">{who.display_name}</span>
@@ -136,32 +194,50 @@ function IdentityBody({ id }: { id: string }) {
           No wildcard grant to scope. {who.standing_admin_count ? `${who.standing_admin_count} standing admin grant${who.standing_admin_count === 1 ? '' : 's'} could move to time-boxed JIT.` : 'Every grant already names concrete actions.'}
         </p>
       )}
-      <dl className="facts">
-        <div>
-          <dt>Principal</dt>
-          <dd>{who.principal_type === 'ai_agent' ? 'AI agent' : 'Human'}</dd>
-        </div>
-        <div>
-          <dt>Status</dt>
-          <dd className={who.status === 'active' ? '' : 'word word-deny'}>{who.status}</dd>
-        </div>
-        <div>
-          <dt>Email</dt>
-          <dd className="mono">{who.email}</dd>
-        </div>
-        <div>
-          <dt>Tenant</dt>
-          <dd className="mono">{who.tenant}</dd>
-        </div>
-        <div>
-          <dt>Risk score</dt>
-          <dd className="num">{who.risk_score}</dd>
-        </div>
-        <div>
-          <dt>Owner</dt>
-          <dd className="mono">{who.owner_id ?? 'self'}</dd>
-        </div>
-      </dl>
+      <div className="lin-props-panel">
+        <span className="lin-props-head">Properties</span>
+        <dl className="lin-props">
+          <div className="lin-prop">
+            <dt className="lin-prop-k">Principal</dt>
+            <dd className="lin-prop-v">
+              <span className="status-dot" data-tone={who.principal_type === 'ai_agent' ? 'accent' : 'neutral'} aria-hidden="true" />
+              <span>{who.principal_type === 'ai_agent' ? 'AI agent' : 'Human'}</span>
+            </dd>
+          </div>
+          <div className="lin-prop">
+            <dt className="lin-prop-k">Status</dt>
+            <dd className="lin-prop-v">
+              <span className="status-dot" data-tone={statusTone} aria-hidden="true" />
+              <span className="mono">{who.status}</span>
+            </dd>
+          </div>
+          <div className="lin-prop">
+            <dt className="lin-prop-k">Email</dt>
+            <dd className="lin-prop-v">
+              <span className="mono">{who.email}</span>
+            </dd>
+          </div>
+          <div className="lin-prop">
+            <dt className="lin-prop-k">Tenant</dt>
+            <dd className="lin-prop-v">
+              <span className="mono">{who.tenant}</span>
+            </dd>
+          </div>
+          <div className="lin-prop">
+            <dt className="lin-prop-k">Risk score</dt>
+            <dd className="lin-prop-v">
+              <span className="status-dot" data-tone={riskTone} aria-hidden="true" />
+              <span className="mono num">{who.risk_score}/100</span>
+            </dd>
+          </div>
+          <div className="lin-prop">
+            <dt className="lin-prop-k">Owner</dt>
+            <dd className="lin-prop-v">
+              <span className="mono">{who.owner_id ?? 'self'}</span>
+            </dd>
+          </div>
+        </dl>
+      </div>
       <section className="drawer-section">
         <h3>Grants</h3>
         <div className="table-wrap">

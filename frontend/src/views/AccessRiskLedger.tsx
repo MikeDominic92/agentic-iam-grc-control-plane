@@ -177,11 +177,11 @@ export function TheoremBlocks() {
             title={t.title}
             data-testid={`theorem-${t.id}`}
           >
+            <span className="status-dot" data-tone={tone} aria-hidden="true" />
             <span className="theorem-label">
               <span className="sr-only">Rule </span>
               {t.id}
             </span>
-            <span className="status-dot" data-tone={tone} aria-hidden="true" />
             <span className="theorem-count">{parts.length ? parts.join(' · ') : 'holds'}</span>
             <span className="sr-only">: {t.title}</span>
           </button>
@@ -460,12 +460,12 @@ export function AccessRiskLedger() {
   if (!identities || !p) return <p className="notice">Opening the access ledger.</p>;
 
   return (
-    <article className="folio folio-command" data-testid="view-entitlements">
+    <article className="folio folio-linear" data-testid="view-entitlements">
       <PageHeader
         title="Access Risk Ledger"
         fallback="Every grant is time-boxed, approved by a named human, and written to a SHA-256 receipt chain."
         meta={
-          <span className="meta-chip meta-chip-calm num">
+          <span className="meta-chip meta-chip-linear num">
             <span className="status-dot" data-tone="emerald" aria-hidden="true" />
             6/6 guardrails active · Ed25519 verified
           </span>
@@ -473,7 +473,7 @@ export function AccessRiskLedger() {
       />
       <ExecutiveGuide onFocusGraph={focusGraph} onBlockWildcard={blockWildcard} onOpenReplay={() => goTo('architecture')} />
       <div className="posture-shell" data-testid="posture-strip">
-        <div className="telemetry telemetry-flat">
+        <div className="telemetry telemetry-linear">
           <ExposureCard p={p} onSegment={setSegment} />
           <IdentityCard p={p} />
           <EvidenceCard signingAlg={signingAlg} />

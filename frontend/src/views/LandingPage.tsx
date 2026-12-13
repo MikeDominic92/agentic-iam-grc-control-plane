@@ -160,17 +160,54 @@ export function LandingPage({ theme, onTheme }: PageProps) {
           </div>
         </section>
       </main>
-      <footer className="lp-footer">
-        <div className="lp-container">
-          <span className="lp-wordmark">Aegis</span>
-          <p>Built by <a href="https://mikedominic-portfolio-26.netlify.app" target="_blank" rel="noopener noreferrer">Michael Hoang</a> · Sample data workspace · FastAPI and PostgreSQL 16 stack in repository.</p>
-          <nav aria-label="Console links">
-            <a href="/console" onClick={followRoute}>Console</a>
-            <a href="/console?tab=evaluator" onClick={followRoute}>Evaluator</a>
-            <a href="/console?tab=architecture" onClick={followRoute}>Audit proof</a>
-            <a href="https://github.com/MikeDominic92/agentic-iam-grc-control-plane" target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a href="https://mikedominic-portfolio-26.netlify.app" target="_blank" rel="noopener noreferrer">Portfolio</a>
-            <button type="button" onClick={onTheme}>{theme === 'light' ? 'Dark mode' : 'Light mode'}</button>
+      <footer className="lp-footer lp-footer-linear">
+        <div className="lp-container lp-footer-grid">
+          <div className="lp-footer-brand">
+            <div className="lp-footer-lockup">
+              <VaultEmblem size={24} />
+              <span className="lp-wordmark">Aegis</span>
+            </div>
+            <p className="lp-footer-credit">
+              Built by{' '}
+              <a href="https://mikedominic-portfolio-26.netlify.app" target="_blank" rel="noopener noreferrer">
+                Michael Hoang
+              </a>
+            </p>
+            <p className="lp-footer-note">
+              Sample data workspace. FastAPI and PostgreSQL 16 stack in repository.
+            </p>
+          </div>
+          <nav className="lp-footer-cols" aria-label="Footer links">
+            <div className="lp-footer-col">
+              <h2 className="lp-footer-col-title">Product</h2>
+              <ul className="lp-footer-list">
+                <li><a href="/console" onClick={followRoute}>Console</a></li>
+                <li><a href="/console?tab=evaluator" onClick={followRoute}>Evaluator</a></li>
+                <li><a href="/console?tab=architecture" onClick={followRoute}>Audit proof</a></li>
+              </ul>
+            </div>
+            <div className="lp-footer-col">
+              <h2 className="lp-footer-col-title">Capabilities</h2>
+              <ul className="lp-footer-list">
+                <li><a href="#workbench">Access gate</a></li>
+                <li><a href="#pitch">30s pitch</a></li>
+                <li><a href="#chapters">Guardrails</a></li>
+                <li><a href="#presets">Presets</a></li>
+              </ul>
+            </div>
+            <div className="lp-footer-col">
+              <h2 className="lp-footer-col-title">Resources</h2>
+              <ul className="lp-footer-list">
+                <li><a href="https://github.com/MikeDominic92/agentic-iam-grc-control-plane" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+                <li><a href="https://mikedominic-portfolio-26.netlify.app" target="_blank" rel="noopener noreferrer">Portfolio</a></li>
+                <li>
+                  <button type="button" className="lp-footer-theme-btn" onClick={onTheme}>
+                    {theme === 'light' ? <IconMoon size={14} /> : <IconSun size={14} />}
+                    <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
           </nav>
         </div>
       </footer>
