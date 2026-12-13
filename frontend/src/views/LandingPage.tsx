@@ -122,21 +122,27 @@ export function LandingPage({ theme, onTheme }: PageProps) {
     <div className="lp-shell">
       <Header theme={theme} onTheme={onTheme} />
       <main id="main">
-        <section className="lp-hero lp-hero-ground">
+        <section className="lp-hero lp-hero-ground lp-hero-linear">
           <div className="lp-container">
-            <div className="lp-hero-head">
+            <div className="lp-hero-head lp-hero-head-left">
+              <div className="lp-hero-kicker">
+                <span className="lp-kicker-dot" aria-hidden="true" />
+                <span>Zero-standing-privilege IAM control plane</span>
+              </div>
               <h1 className="lp-h1">Stop employees and AI bots from getting full admin keys.</h1>
               <p className="lp-hero-sub">Grant 1-hour teammate-approved access with tamper-evident SHA-256 audit receipts.</p>
-              <div className="lp-hero-cta">
-                <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-hero-cta">Open live console<IconArrow /></a>
-                <a href="#pitch" className="lp-btn lp-btn-lg" data-testid="lp-hero-pitch-cta"><IconPlay />Watch 30s pitch</a>
+              <div className="lp-hero-bar">
+                <div className="lp-hero-cta">
+                  <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-hero-cta">Open live console<IconArrow /></a>
+                  <a href="#pitch" className="lp-btn lp-btn-lg" data-testid="lp-hero-pitch-cta"><IconPlay />Watch 30s pitch</a>
+                </div>
+                <nav className="lp-eng-links" aria-label="Explore policies and evidence">
+                  <a href="#workbench" onClick={() => setMode('iam')}>AWS IAM</a>
+                  <a href="#workbench" onClick={() => setMode('cedar')}>Cedar</a>
+                  <a href="/console?tab=evaluator" onClick={followRoute}>Okta</a>
+                  <a href="#audit-chain">Audit proof</a>
+                </nav>
               </div>
-              <nav className="lp-eng-links" aria-label="Explore policies and evidence">
-                <a href="#workbench" onClick={() => setMode('iam')}>AWS IAM</a>
-                <a href="#workbench" onClick={() => setMode('cedar')}>Cedar</a>
-                <a href="/console?tab=evaluator" onClick={followRoute}>Okta</a>
-                <a href="#audit-chain">Audit proof</a>
-              </nav>
             </div>
             <LandingWorkbench mode={mode} onMode={setMode} />
           </div>

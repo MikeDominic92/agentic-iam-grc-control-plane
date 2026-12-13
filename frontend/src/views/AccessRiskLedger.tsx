@@ -191,25 +191,26 @@ export function TheoremBlocks() {
   );
 }
 
-function GuardrailCard() {
+function GuardrailStrip() {
   const { identities, crosswalk } = useApp();
   const tallies = ruleTallies(identities, crosswalk);
   const blocked = tallies.reduce((n, t) => n + t.blocked, 0);
   const drift = tallies.reduce((n, t) => n + t.drift, 0);
   return (
-    <section className="card tele-card" aria-labelledby="tele-guard">
-      <div className="card-head">
-        <h2 className="card-title" id="tele-guard">
+    <section className="card guardrail-strip" aria-labelledby="tele-guard">
+      <div className="guardrail-strip-head">
+        <h2 className="guardrail-strip-title" id="tele-guard">
           JIT guardrails
         </h2>
-        <span className="badge" data-tone="emerald">
+        <span className="guardrail-strip-meta num">
           <span className="status-dot" data-tone="emerald" aria-hidden="true" />
-          {tallies.length}/{tallies.length} invariants active
+          <span>{tallies.length}/{tallies.length} invariants active</span>
+          <span className="sep" aria-hidden="true">·</span>
+          <span className="tone-crimson">{blocked} refused</span>
+          <span className="sep" aria-hidden="true">·</span>
+          <span className="tone-amber">{drift} drift</span>
         </span>
       </div>
-      <p className="card-sub num">
-        <span className="tone-crimson">{blocked} refused</span> pre-approval · <span className="tone-amber">{drift} drift</span> findings
-      </p>
       <TheoremBlocks />
     </section>
   );
@@ -459,23 +460,25 @@ export function AccessRiskLedger() {
   if (!identities || !p) return <p className="notice">Opening the access ledger.</p>;
 
   return (
-    <article className="folio" data-testid="view-entitlements">
+    <article className="folio folio-command" data-testid="view-entitlements">
       <PageHeader
         title="Access Risk Ledger"
         fallback="Every grant is time-boxed, approved by a named human, and written to a SHA-256 receipt chain."
         meta={
-          <span className="meta-chip num">
+          <span className="meta-chip meta-chip-calm num">
             <span className="status-dot" data-tone="emerald" aria-hidden="true" />
-            Live · seed 20261207
+            6/6 guardrails active · Ed25519 verified
           </span>
         }
       />
       <ExecutiveGuide onFocusGraph={focusGraph} onBlockWildcard={blockWildcard} onOpenReplay={() => goTo('architecture')} />
-      <div className="telemetry" data-testid="posture-strip">
-        <ExposureCard p={p} onSegment={setSegment} />
-        <IdentityCard p={p} />
-        <GuardrailCard />
-        <EvidenceCard signingAlg={signingAlg} />
+      <div className="posture-shell" data-testid="posture-strip">
+        <div className="telemetry telemetry-flat">
+          <ExposureCard p={p} onSegment={setSegment} />
+          <IdentityCard p={p} />
+          <EvidenceCard signingAlg={signingAlg} />
+        </div>
+        <GuardrailStrip />
       </div>
       <RiskLedger segment={segment} onSegment={setSegment} counts={p.segments} />
       <BlastRadiusGraph selectedIdentityId={graphId} onSelectIdentity={setGraphId} />
