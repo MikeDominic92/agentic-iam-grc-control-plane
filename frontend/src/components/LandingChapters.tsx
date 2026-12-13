@@ -1,23 +1,43 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type PointerEvent } from 'react';
 import { mockApi } from '../api/mockEngine';
 import { DEFAULT_PROFILE } from '../api/seedData';
 import type { IdentitiesResponse, ReceiptsVerifyResponse } from '../api/types';
 import { buildBitemporalMilestones, evaluateBitemporalSlice } from '../lib/bitemporalReplay';
 import { THEOREMS, proofFor } from '../lib/guardrails';
+import { DivergenceTimeline } from './BitemporalReplay';
 import { SealGlyph } from './Glyphs';
 import { onTabKey } from './LandingWorkbench';
 
+const ruleLabels = {
+  'SOD-001': 'No wildcards',
+  'SOD-002': '4h max limit',
+  'SOD-003': 'Peer approval',
+  'SOD-004': 'No departed',
+  'SOD-005': 'Tenant bound',
+  'SOD-006': 'Fresh proof',
+};
+
 function RuleExplorer({ identities }: { identities: IdentitiesResponse }) {
   const [active, setActive] = useState(THEOREMS[0]);
-  const crosswalk = useMemo(() => mockApi.crosswalk(DEFAULT_PROFILE), []);
-  const proof = proofFor(active.id, identities, crosswalk);
+  const rules = useMemo(() => {
+    const crosswalk = mockApi.crosswalk(DEFAULT_PROFILE);
+    return THEOREMS.map((rule) => {
+      const proof = proofFor(rule.id, identities, crosswalk);
+      const tone = proof.subjects.length ? 'crimson' : proof.tripped ? 'amber' : 'emerald';
+      return { rule, proof, tone };
+    });
+  }, [identities]);
+  const { proof } = rules.find(({ rule }) => rule === active)!;
   return (
     <div className="lp-chapter-stage lp-rules">
       <div role="tablist" aria-label="Guardrail" aria-orientation="vertical" onKeyDown={onTabKey}>
-        {THEOREMS.map((rule) => (
+        {rules.map(({ rule, tone }) => (
           <button key={rule.id} id={rule.id} role="tab" aria-selected={active === rule} aria-controls="lp-rule"
+            aria-description={tone === 'crimson' ? 'Request refused' : tone === 'amber' ? 'Drift detected' : 'Rule holds'}
             tabIndex={active === rule ? 0 : -1} onClick={() => setActive(rule)}>
+            <span aria-hidden="true" className="status-dot" data-tone={tone} />
             <code>{rule.id}</code>
+            <span>{ruleLabels[rule.id]}</span>
           </button>
         ))}
       </div>
@@ -55,6 +75,7 @@ function Replay({ identities, chain }: { identities: IdentitiesResponse; chain: 
           onChange={(e) => setKnowledge(e.target.valueAsNumber)} />
         <span>What the audit log had recorded</span>
       </label>
+      <DivergenceTimeline index={valid} lastIndex={milestones.length - 1} snapshot={snapshot} />
       <div className="lp-snapshot" aria-live="polite">
         <div className="lp-blast-metrics">
           <div>Active grants on date<strong>{snapshot.activeGrantsAtL}</strong></div>
@@ -82,6 +103,18 @@ const manifest = [
   ['verify.html', 'verify.html'],
 ];
 
+function tiltSeal({ currentTarget, clientX, clientY, pointerType }: PointerEvent<HTMLDivElement>) {
+  if (pointerType === 'touch' || !window.matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return;
+  const { left, top, width, height } = currentTarget.getBoundingClientRect();
+  currentTarget.style.setProperty('--rx', `${4 - 8 * (clientY - top) / height}deg`);
+  currentTarget.style.setProperty('--ry', `${8 * (clientX - left) / width - 4}deg`);
+}
+
+function resetSeal({ currentTarget }: PointerEvent<HTMLDivElement>) {
+  currentTarget.style.removeProperty('--rx');
+  currentTarget.style.removeProperty('--ry');
+}
+
 function ChainVerifier({ chain, requests, recompute }: {
   chain: ReceiptsVerifyResponse;
   requests: IdentitiesResponse['jit_requests'];
@@ -94,42 +127,52 @@ function ChainVerifier({ chain, requests, recompute }: {
   return (
     <div className="lp-chapter-stage lp-chain">
       <div className="lp-chain-svg-stage" role="region" aria-label="Linked SHA-256 audit receipt chain" tabIndex={0}>
-        <svg viewBox="0 0 780 176" className="lp-chain-svg" data-testid="lp-audit-chain-svg"
+        <svg viewBox="0 0 780 154" className="lp-chain-svg" data-testid="lp-audit-chain-svg"
           role="group" aria-label="Select a receipt to inspect its SHA-256 link">
-          <defs>
-            <linearGradient id="aegis-chain-grad" gradientUnits="userSpaceOnUse" x1="232" x2="282">
-              <stop stopColor="var(--cobalt-stroke)" />
-              <stop offset="1" stopColor="var(--emerald)" />
-            </linearGradient>
-            <linearGradient id="aegis-chain-head" href="#aegis-chain-grad" x1="498" x2="548" />
-          </defs>
-          <g strokeWidth="4" aria-hidden="true">
-            <line x1="232" x2="282" y1="88" y2="88" stroke="url(#aegis-chain-grad)" />
-            <line x1="498" x2="548" y1="88" y2="88" stroke="url(#aegis-chain-head)" />
-            {checks > 0 && <path key={checks} className="lp-chain-sweep" d="M232 88h50 M498 88h50" />}
-          </g>
+          {receipts.slice(1).map((r, i) => {
+            const skipped = r.seq - receipts[i].seq - 1;
+            const ox = 200 + i * 284;
+            return (
+              <g key={r.seq} aria-hidden="true" textAnchor="middle">
+                <rect x={ox + 6} y="47" width="84" height="22" rx="11" fill="var(--surface)" stroke="var(--rule-strong)" />
+                <text x={ox + 48} y="62" className="mono" fill="var(--muted)">prev → hash</text>
+                <path d={`M${ox} 80H${ox + 96}`} stroke="var(--muted)" />
+                <path d={`M${ox + 87} 76L${ox + 95} 80L${ox + 87} 84Z`} fill="var(--muted)" />
+                {checks > 0 && chain.valid && <path key={checks} className="lp-chain-sweep" d={`M${ox} 80H${ox + 96}`}
+                  style={{ animationDelay: `${i * 350}ms` }} />}
+                {skipped > 0 && <text x={ox + 48} y="103" fill="var(--muted)">+{skipped} receipts</text>}
+              </g>
+            );
+          })}
           {receipts.map((r, index) => {
-            const x = 16 + index * 266;
+            const x = 12 + index * 284;
             const active = selected.seq === r.seq;
             const request = requests.find((item) => item.id === r.subject_id);
             const title = r.seq === chain.count ? (chain.valid ? 'Head sealed' : 'Head invalid')
-              : request?.policy_decision === 'BLOCKED_WILDCARD' ? 'Wildcard blocked' : r.event_type;
+              : r.event_type === 'demo.seed' ? 'Chain started'
+              : request?.policy_decision === 'BLOCKED_WILDCARD' ? 'Wildcard blocked' : 'Request checked';
+            const actor = request?.requester_name ?? (r.event_type === 'demo.seed' ? 'Aegis system' : r.actor.replace(/^human:/, ''));
             return (
-              <g key={r.seq} role="button" tabIndex={0} aria-pressed={active} onClick={() => setSelectedSeq(r.seq)}
+              <g key={r.seq} role="button" tabIndex={0}
+                aria-description={`Receipt #${r.seq}, ${title}, ${actor}, ${chain.valid ? 'verified' : 'broken'}`}
+                aria-pressed={active} onClick={() => setSelectedSeq(r.seq)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
                     setSelectedSeq(r.seq);
                   }
                 }}>
-                <rect x={x} y="26" width="216" height="124" rx="10" fill="var(--surface)"
-                  stroke={!chain.valid ? 'var(--crimson-line)' : active ? 'var(--accent)' : 'var(--emerald-line)'}
-                  strokeWidth={active ? 2 : 1.5} />
-                <text x={x + 16} y="54" fill={active ? 'var(--accent)' : 'var(--ink)'} fontWeight="600">#{r.seq} · {title}</text>
-                <text x={x + 16} y="80" fill="var(--ink)">{request?.requester_name ?? r.actor}</text>
-                <text x={x + 16} y="101" fill="var(--muted)">{r.subject_id}</text>
-                <text x={x + 16} y="130" className="mono" fill={chain.valid ? 'var(--emerald-ink)' : 'var(--ink)'}>
-                  {r.receipt_hash.slice(0, 8)}...{r.receipt_hash.slice(-4)}
+                <rect className="lp-receipt-card" x={x} y="14" width="188" height="126" rx="8"
+                  fill={active ? 'var(--accent-wash)' : 'var(--surface)'}
+                  stroke={active ? 'var(--accent)' : 'var(--rule-strong)'} strokeWidth={active ? 2 : 1} />
+                <rect x={x + 14} y="26" width="44" height="22" rx="11" fill="var(--sunken)" stroke="var(--rule-strong)" />
+                <text x={x + 36} y="41" textAnchor="middle" className="mono" fontWeight="600" fill={active ? 'var(--accent)' : 'var(--ink)'}>#{r.seq}</text>
+                <circle cx={x + 109} cy="37" r="3" fill={chain.valid ? 'var(--emerald)' : 'var(--crimson)'} />
+                <text x={x + 174} y="41" textAnchor="end" className="mono" fill="var(--muted)">SHA-256</text>
+                <text x={x + 14} y="71" fill="var(--ink)" fontSize="16" fontWeight="600">{title}</text>
+                <text x={x + 14} y="92" fill="var(--muted)">{actor}</text>
+                <text x={x + 14} y="121" className="mono" fill={chain.valid ? 'var(--emerald-ink)' : 'var(--crimson-ink)'}>
+                  {r.receipt_hash.slice(0, 8)}…{r.receipt_hash.slice(-4)}
                 </text>
               </g>
             );
@@ -144,6 +187,16 @@ function ChainVerifier({ chain, requests, recompute }: {
         </dl>
       </div>
       <div className="lp-chain-controls">
+        <div className="lp-seal" aria-hidden="true" data-tone={chain.valid ? 'scoped' : 'locked'}
+          onPointerMove={tiltSeal} onPointerLeave={resetSeal} onPointerCancel={resetSeal}>
+          <svg className="lp-seal-bezel" viewBox="0 0 96 96" fill="none" key={checks} data-checked={checks > 0}>
+            <circle cx="48" cy="48" r="46" stroke="var(--rule-strong)" />
+            <circle cx="48" cy="48" r="42" pathLength="120" stroke="var(--muted)" strokeWidth="3" strokeDasharray=".4 2.1" />
+            <circle cx="48" cy="48" r="46" pathLength="120" stroke="currentColor" strokeWidth="1.5" strokeDasharray="5 15" />
+          </svg>
+          <img className="lp-seal-img-dark" src="/media/gate-3d/aegis-seal-dark.webp" alt="" aria-hidden="true" width={80} height={80} />
+          <img className="lp-seal-img-light" src="/media/gate-3d/aegis-seal-light.webp" alt="" aria-hidden="true" width={80} height={80} />
+        </div>
         <div aria-live="polite">
           <strong data-tone={chain.valid ? 'scoped' : 'locked'}>
             <SealGlyph ok={chain.valid} />{chain.valid ? 'VERIFIED' : 'BROKEN'}

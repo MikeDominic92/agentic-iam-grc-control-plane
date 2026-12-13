@@ -1,9 +1,55 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { IdentitiesResponse, ReceiptsVerifyResponse } from '../api/types';
-import { buildBitemporalMilestones, evaluateBitemporalSlice, type PrincipalReplayRow } from '../lib/bitemporalReplay';
+import { buildBitemporalMilestones, evaluateBitemporalSlice, type BitemporalSnapshot, type PrincipalReplayRow } from '../lib/bitemporalReplay';
 import { useApp } from '../state';
 
 const rangeStyle = { flex: 1, minWidth: 0, margin: 0, height: 44, accentColor: 'var(--accent)' };
+
+export function DivergenceTimeline({ index, lastIndex, snapshot, chainValid = snapshot.chainValidAtK }: {
+  index: number;
+  lastIndex: number;
+  snapshot: BitemporalSnapshot;
+  chainValid?: boolean;
+}) {
+  const { blindSpots, discrepancies, knowledgeSeq: k, maxKnowledgeSeq: maxK } = snapshot;
+  const gap = blindSpots > 0 || discrepancies.length > 0 || !chainValid;
+  const message = blindSpots
+    ? `Divergence · ${blindSpots} unrevoked blind ${blindSpots === 1 ? 'spot' : 'spots'} at L`
+    : !chainValid ? 'Receipt gap · broken chain at K'
+    : discrepancies.length ? 'Receipt gap · ledger at K lags cloud state L'
+    : 'Aligned · cloud state L matches ledger K';
+  const position = (step: number, max: number) => `${100 * step / Math.max(1, max)}%`;
+  const lCursor = position(index, lastIndex);
+  const kCursor = position(k, maxK);
+  const ledgerColor = chainValid ? 'var(--emerald-ink)' : 'var(--crimson-ink)';
+
+  return (
+    <div className="replay-axes" data-gap={gap} aria-hidden="true">
+      <span>Valid time <b>L</b></span>
+      <span>Ledger step <b>K</b></span>
+      <svg width="100%" height="64" fill="var(--surface)" stroke="var(--muted)">
+        <line x2="100%" y1="16" y2="16" />
+        <line x2="100%" y1="48" y2="48" />
+        <line x2={lCursor} y1="16" y2="16" stroke="var(--cobalt-stroke)" />
+        <line x2={kCursor} y1="48" y2="48" stroke={ledgerColor} />
+        <line x1={lCursor} y1="16" x2={kCursor} y2="48" stroke="currentColor" strokeDasharray={gap ? '3 3' : undefined} />
+        {Array.from({ length: lastIndex + 1 }, (_, i) => (
+          <circle key={i} cx={position(i, lastIndex)} cy="16" r="3" />
+        ))}
+        {Array.from({ length: maxK + 1 }, (_, seq) => (
+          <circle key={seq} cx={position(seq, maxK)} cy="48" r="3"
+            stroke={seq <= k ? ledgerColor : undefined}
+            fill={seq > 0 && seq <= k ? (chainValid ? '#10B981' : 'var(--crimson)') : undefined} />
+        ))}
+        <circle cx={lCursor} cy="16" r="7" stroke="#2563EB" strokeWidth="2" />
+        <circle cx={lCursor} cy="16" r="4" stroke="none" fill={blindSpots ? 'var(--crimson)' : '#2563EB'}
+          className={blindSpots ? 'replay-alert' : undefined} />
+        <circle cx={kCursor} cy="48" r="7" fill="none" stroke={ledgerColor} strokeWidth="2" />
+      </svg>
+      <div className="replay-band">{message}</div>
+    </div>
+  );
+}
 
 function ReplayLedger({ rows, filter }: { rows: PrincipalReplayRow[]; filter: string }) {
   const q = filter.trim().toLowerCase().replace('ai agent', 'ai_agent');
@@ -173,6 +219,8 @@ function Timeline({ identities, receipts }: { identities: IdentitiesResponse; re
           </div>
         </div>
       </div>
+
+      <DivergenceTimeline index={index} lastIndex={lastIndex} snapshot={snap} chainValid={chainValid} />
 
       <div className="row">
         <button type="button" className="btn btn-sm btn-primary" onClick={togglePlayback} data-testid="bitemporal-play">

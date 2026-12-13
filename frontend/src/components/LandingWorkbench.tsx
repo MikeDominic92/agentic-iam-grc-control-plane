@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { mockApi } from '../api/mockEngine';
 import { DEFAULT_PROFILE, MAX_JIT_HOURS } from '../api/seedData';
-import { buildBlastRadius, type BlastGraphModel, type BlastNode } from '../lib/blastRadius';
+import { buildBlastRadius, type BlastGraphModel } from '../lib/blastRadius';
 import { CEDAR_PRESETS, SEED_CEDAR_POLICIES, evaluateCedar } from '../lib/cedarEvaluator';
 import { WILDCARD_IDENTITY_POLICY, evaluateWorkbench, seedWorkbench, type EvaluationResult, type Synthesis } from '../lib/iamEvaluator';
 import { followRoute } from '../lib/router';
+import { connectedPaths, edgeClass, nodeLabels, nodeTone, shorten } from '../lib/zoneLabels';
 import { IconAgent, IconHuman, IconShield } from './Glyphs';
 
 export type WorkbenchMode = 'gate' | 'blast' | 'iam' | 'cedar';
@@ -89,16 +90,6 @@ export function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 const columns = ['owner', 'principal', 'grant', 'target'];
-function shorten(text: string) {
-  const account = /^AWS (Account|Prod) (\d{12})$/.exec(text);
-  if (account) return (account[1] === 'Prod' ? 'Prod ' : 'AWS ') + account[2];
-  return text.length > 18 ? text.slice(0, 17) + '…' : text;
-}
-
-function nodeTone(node: BlastNode) {
-  if (node.kind === 'target' && node.pair) return 'drifting';
-  if (node.kind === 'grant') return node.wildcard ? 'locked' : node.simulated ? 'scoped' : undefined;
-}
 
 function BlastDiagram({ graph }: { graph: BlastGraphModel }) {
   const [selected, setSelected] = useState('');
@@ -109,16 +100,17 @@ function BlastDiagram({ graph }: { graph: BlastGraphModel }) {
   const nodes = groups.flatMap((group, column) => {
     const gap = Math.min(80, (height - 88) / Math.max(1, group.length - 1));
     const start = (height - 20 - (group.length - 1) * gap) / 2;
-    return group.map((node, i) => ({ node, x: 4 + column * 232, y: start + i * gap }));
+    return group.map((node, i) => ({ node, ...nodeLabels(node), x: 4 + column * 232, y: start + i * gap }));
   });
   const byId = new Map(nodes.map((n) => [n.node.id, n]));
-  const active = byId.get(selected)?.node ?? nodes.find(({ node }) => node.kind === 'principal')!.node;
+  const { node: active, primary: activeLabel } = byId.get(selected) ?? nodes.find(({ node }) => node.kind === 'principal')!;
+  const connected = connectedPaths(graph.edges, active.id);
   return (
     <div className="lp-blast-graph">
       <div className="lp-blast-canvas" role="region" aria-label="Access paths" tabIndex={0}>
-        <svg viewBox="0 0 880 340" preserveAspectRatio="xMinYMin meet" width={880} height={height}
+        <svg viewBox={`0 0 880 ${height}`} width={880} height={height}
           role="group" aria-label="Select a node to inspect its access">
-          {['Owner', 'Principal', 'Grants', 'Targets and SoD'].map((label, i) =>
+          {['Owner', 'Principal', 'Grants', 'Targets & SoD'].map((label, i) =>
             <text key={label} x={92 + i * 232} y={19} textAnchor="middle">{label}</text>)}
           {graph.edges.map((edge) => {
             const from = byId.get(edge.from)!;
@@ -129,13 +121,16 @@ function BlastDiagram({ graph }: { graph: BlastGraphModel }) {
             const mid = (x + to.x) / 2;
             return (
               <path key={edge.id} d={`M${x},${y} C${mid},${y} ${mid},${end} ${to.x},${end}`}
-                data-kind={edge.kind} data-tone={nodeTone(to.node) ?? nodeTone(from.node)}
-                fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray={edge.pair ? '5 4' : undefined} />
+                className={edgeClass(edge, from.node, to.node)} data-kind={edge.kind}
+                data-dimmed={!connected.links.has(edge.id)} data-conflict={edge.pair?.conflict}>
+                <title>{edge.label}</title>
+              </path>
             );
           })}
-          {nodes.map(({ node, x, y }) => (
-            <g role="button" key={node.id} tabIndex={0} aria-label={`${shorten(node.label)} ${shorten(node.subtitle)}`}
+          {nodes.map(({ node, primary, rawTag, x, y }) => (
+            <g role="button" className="blast-node" key={node.id} tabIndex={0} aria-label={`${primary} ${rawTag}`}
               aria-description={`${node.label} · ${node.subtitle} · ${node.detail}`} aria-pressed={active.id === node.id}
+              data-selected={active.id === node.id} data-dimmed={!connected.nodes.has(node.id)}
               data-tone={nodeTone(node)} onClick={() => setSelected(node.id)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -145,14 +140,15 @@ function BlastDiagram({ graph }: { graph: BlastGraphModel }) {
               }}>
               <title>{node.label} · {node.detail}</title>
               <rect x={x} y={y} width={176} height={46} rx={8} />
-              <text x={x + 88} y={y + 19} textAnchor="middle">{shorten(node.label)}</text>{' '}
-              <text x={x + 88} y={y + 36} textAnchor="middle">{shorten(node.subtitle)}</text>
+              <circle cx={x + 12} cy={y + 23} r="3.5" />
+              <text x={x + 94} y={y + (rawTag ? 20 : 28)} textAnchor="middle">{shorten(primary, 21)}</text>
+              <text className="blast-subtitle" x={x + 94} y={y + 36} textAnchor="middle">{shorten(rawTag, 24)}</text>
             </g>
           ))}
         </svg>
       </div>
       <div className="lp-blast-detail" aria-live="polite">
-        <strong>{active.label}</strong> · <code>{active.detail}</code> {active.subtitle && ` · ${active.subtitle}`}
+        <strong>{activeLabel}</strong>{activeLabel !== active.label && <> · <code>{active.label}</code></>} · <code>{active.detail}</code>{active.subtitle && ` · ${active.subtitle}`}
         <div>{graph.simulation.plainSummary}</div>
       </div>
     </div>

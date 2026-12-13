@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { buildBlastRadius, type BlastGraphModel, type BlastNode } from '../lib/blastRadius';
+import { buildBlastRadius, type BlastGraphModel } from '../lib/blastRadius';
+import { connectedPaths, edgeClass, nodeLabels, nodeTone, shorten } from '../lib/zoneLabels';
 import { useApp } from '../state';
 import { IconScope } from './Glyphs';
 
@@ -21,27 +22,13 @@ const graphStyles = `
     display: block;
     width: 100%;
     min-width: 760px;
-    max-width: 980px;
+    max-width: 860px;
     margin: auto;
     text-anchor: middle;
     font-size: 12px;
     font-weight: 600;
     fill: var(--muted);
   }
-  .blast-edge { fill: none; stroke-width: 1.6; }
-  .blast-edge-owns { stroke: var(--muted); }
-  .blast-edge-holds { stroke: var(--accent); }
-  .blast-edge-reaches { stroke: var(--edge); }
-  .blast-edge-wild { stroke: var(--crimson-ink); }
-  .blast-edge-sim { stroke: var(--emerald-ink); }
-  .blast-edge-sod { stroke: var(--amber-ink); stroke-dasharray: 4 3; }
-  .blast-node { cursor: pointer; fill: var(--ink); }
-  .blast-node rect { fill: var(--surface); stroke: var(--rule-strong); }
-  .blast-node[data-tone="crimson"] rect { fill: var(--crimson-wash); stroke: var(--crimson-ink); }
-  .blast-node[data-tone="emerald"] rect { fill: var(--emerald-wash); stroke: var(--emerald-ink); }
-  .blast-node[data-tone="amber"] rect { fill: var(--amber-wash); stroke: var(--amber-ink); }
-  .blast-node[data-selected="true"] rect { stroke: var(--accent); stroke-width: 2.5; }
-  .blast-subtitle { font-size: 10.5px; font-weight: 400; fill: var(--muted); }
   .blast-detail { overflow-wrap: anywhere; }
   @media (max-width: 640px) {
     .blast-controls .btn, .blast-controls .pills, .blast-controls .pill { flex-grow: 1; justify-content: center; }
@@ -78,23 +65,12 @@ function SimulationSummary({ model }: { model: BlastGraphModel }) {
 
 const NODE_WIDTH = 154;
 
-function shorten(text: string, limit: number) {
-  if (text.length <= limit) return text;
-  // The final digits distinguish otherwise identical account names.
-  if (/\d{12}$/.test(text)) return text.replace(/\d{6}(\d{6})$/, '…$1');
-  return `${text.slice(0, limit - 1).trimEnd()}…`;
-}
-
-function nodeTone(node: BlastNode) {
-  if (node.kind === 'grant') {
-    if (node.wildcard) return 'crimson';
-    if (node.simulated) return 'emerald';
-  }
-  if (node.kind === 'target' && node.pair) return node.pair.conflict === 'violation' ? 'crimson' : 'amber';
-}
-
 function GraphCanvas({ model }: { model: BlastGraphModel }) {
-  const { nodes, edges, hopDepth } = model;
+  const { edges, hopDepth } = model;
+  // Expand the model's 40..320 row span so dense columns still have 44px targets.
+  const rows = Math.max(...['grant', 'target'].map((kind) => model.nodes.filter((n) => n.kind === kind).length));
+  const span = Math.max(280, (rows - 1) * 50);
+  const nodes = model.nodes.map((n) => ({ ...n, y: 50 + (n.y - 40) * span / 280 }));
   const stageRef = useRef<HTMLDivElement>(null);
   const [selection, setSelectedNodeId] = useState('');
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -111,7 +87,8 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
 
   if (!principal || !selected) return null;
   const selectedNodeId = selected.id;
-  const targetCount = nodes.filter((n) => n.kind === 'target').length;
+  const selectedLabel = nodeLabels(selected).primary;
+  const connected = connectedPaths(edges, selectedNodeId);
   const resources = selected.kind === 'target' && !selected.pair
     ? [...new Set(edges.filter((edge) => edge.to === selected.id).map((edge) => edge.label))]
     : [];
@@ -120,7 +97,7 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
     <>
       <div className="blast-stage" ref={stageRef} role="region" aria-label="Access paths" tabIndex={0}>
         <svg
-          viewBox={model.viewBox}
+          viewBox={`0 0 760 ${span + 84}`}
           className="blast-svg"
           role="img"
           aria-label={`Blast radius for ${principal.label}, ${model.simulated ? 'simulated 1h JIT' : 'current'} grants${hopDepth === 2 ? ', targets and separation of duties' : ''}`}
@@ -137,13 +114,12 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
             const start = from.x + NODE_WIDTH / 2;
             const end = to.x - NODE_WIDTH / 2;
             const mid = (start + end) / 2;
-            const kind = edge.kind === 'sod_pair' ? 'sod' : edge.kind;
-            const grant = from.kind === 'grant' ? from : to.kind === 'grant' ? to : null;
-            const variant = grant?.wildcard ? ' blast-edge-wild' : grant?.simulated ? ' blast-edge-sim' : '';
             return (
               <path
                 key={edge.id}
-                className={`blast-edge blast-edge-${kind}${variant}`}
+                className={edgeClass(edge, from, to)}
+                data-dimmed={!connected.links.has(edge.id)}
+                data-conflict={edge.pair?.conflict}
                 d={`M ${start} ${from.y} C ${mid} ${from.y}, ${mid} ${to.y}, ${end} ${to.y}`}
               >
                 <title>{edge.label}</title>
@@ -151,22 +127,21 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
             );
           })}
           {nodes.map((n) => {
-            const height = n.kind === 'target' && targetCount > 7 ? 30 : 40;
-            const subtitle = n.kind === 'target' && n.pair
-              ? `${n.pair.ruleId} · ${n.pair.conflict === 'violation' ? '2' : '1'} of 2 held`
-              : n.subtitle;
+            const { primary, rawTag } = nodeLabels(n);
             return (
               <g
                 key={n.id}
                 className="blast-node"
                 data-tone={nodeTone(n)}
+                data-dimmed={!connected.nodes.has(n.id)}
                 data-selected={selectedNodeId === n.id}
                 onClick={() => setSelectedNodeId(n.id)}
               >
                 <title>{[n.label, n.subtitle, n.detail].filter(Boolean).join(' · ')}</title>
-                <rect x={n.x - NODE_WIDTH / 2} y={n.y - height / 2} width={NODE_WIDTH} height={height} rx="8" />
-                <text x={n.x} y={n.y + (subtitle ? -2 : 4)}>{shorten(n.label, n.kind === 'owner' ? 24 : 22)}</text>
-                {subtitle && <text className="blast-subtitle" x={n.x} y={n.y + 10}>{shorten(subtitle, 26)}</text>}
+                <rect x={n.x - NODE_WIDTH / 2} y={n.y - 22} width={NODE_WIDTH} height="44" rx="8" />
+                <circle cx={n.x - NODE_WIDTH / 2 + 11} cy={n.y} r="3.5" />
+                <text x={n.x + 5} y={n.y + (rawTag ? -2 : 4)}>{shorten(primary, 20)}</text>
+                {rawTag && <text className="blast-subtitle" x={n.x + 5} y={n.y + 12}>{shorten(rawTag, 24)}</text>}
               </g>
             );
           })}
@@ -188,7 +163,8 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
         ))}
       </div>
       <p className="blast-detail rule-spec" aria-live="polite" data-testid="blast-node-detail">
-        <strong>{selected.label}</strong>
+        <strong>{selectedLabel}</strong>
+        {selectedLabel !== selected.label && <> · <code>{selected.label}</code></>}
         {selected.kind === 'target' && selected.pair && (
           <> · <span className="chip" data-tone={nodeTone(selected)}>{selected.pair.conflict === 'violation' ? 'SoD violation' : 'Partial SoD pair'}</span></>
         )}
