@@ -21,6 +21,7 @@ function IamWorkbenchPanel() {
   const layer = wb.layers[active];
   const broken = new Set(ev.diagnostics.map((d) => d.layer));
   const src = statementSource(wb, ev.winning);
+  const statementLabel = ev.verdict === 'ALLOW' ? 'Winning statement' : 'Offending statement';
   const setTuple = (patch: Partial<TestTuple>) => updateIam((w) => ({ ...w, tuple: { ...w.tuple, ...patch } }));
   const editorId = `iam-editor-${active}`;
 
@@ -44,7 +45,7 @@ function IamWorkbenchPanel() {
           </p>
         )}
         {ev.verdict !== ev.awsVerdict && <p className="notice">AWS evaluation alone returns {ev.awsVerdict}; the guardrail overlay denies it.</p>}
-        <ProvenanceLine p={ev.winning} testId="iam-provenance" />
+        <ProvenanceLine label={statementLabel} p={ev.winning} testId="iam-provenance" />
         <div className="row">
           <button type="button" className="btn btn-sm" onClick={() => inspect({ kind: 'evaluation' })} data-testid="open-evaluation-inspector">
             Open in Inspector
@@ -189,8 +190,8 @@ function IamWorkbenchPanel() {
 
       {ev.winning && src && (
         <div className="section" style={{ gap: 8 }}>
-          <h3 className="sub-title">Winning statement</h3>
-          <pre className="codeblock-pre" tabIndex={0} aria-label="Winning statement source" data-testid="iam-winning-source">
+          <h3 className="sub-title">{statementLabel}</h3>
+          <pre className="codeblock-pre" tabIndex={0} aria-label={`${statementLabel} source`} data-testid="iam-winning-source">
             <code>
               {src.before}
               <mark>{src.match}</mark>

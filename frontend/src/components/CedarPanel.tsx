@@ -77,8 +77,9 @@ export function CedarPanel() {
         <p data-testid="cedar-summary">{res.plainSummary}</p>
         <div className="row">
           <span className={`vpill ${matches ? 'word-allow' : 'word-warn'}`} data-testid="cedar-parity">
-            {iam === 'INDETERMINATE' ? 'Cannot compare with' : matches ? 'Matches' : 'Differs from'} AWS IAM ({iam})
+            {iam === 'INDETERMINATE' ? 'Cannot compare with' : matches ? 'Matches' : 'Differs from'} AegisJIT guardrail ({iam})
           </span>
+          <span className="notice">AWS IAM baseline: {evaluation.awsVerdict}</span>
           {res.guardrails.map((g) => (
             <span key={g.rule} className="chip" data-tone="crimson" title={g.detail} style={{ height: 'auto', minHeight: 22, whiteSpace: 'normal' }}>
               <code style={{ whiteSpace: 'nowrap' }}>{g.rule}</code> {g.title}

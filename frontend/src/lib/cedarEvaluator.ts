@@ -420,7 +420,7 @@ export function evaluateCedar(policyText: string, req: CedarRequest): CedarEvalR
   if (guardrails.length) plainSummary = `Access denied. ${guardrails[0].detail}`;
   else if (errors.length) plainSummary = 'Access denied. Fix the policy or request and try again.';
   else if (matchedForbids.length) plainSummary = 'Access denied. A rule blocks this request.';
-  else if (!matchedPermits.length) plainSummary = 'Access denied. No rule allows this request.';
+  else if (!matchedPermits.length) plainSummary = 'Cedar found no matching permit for this request.';
   else plainSummary = 'The policy allows this request. A person still needs to approve it.';
   return {
     verdict: allow ? 'ALLOW' : 'DENY',

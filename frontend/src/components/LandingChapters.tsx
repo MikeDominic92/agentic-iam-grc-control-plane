@@ -84,7 +84,8 @@ function Replay({ identities, chain, detailLevel }: ChapterProps & { chain: Rece
             <h3>{discrepancy.title}</h3>
             <p>{discrepancy.detail}</p>
           </>}
-          <span>{more ? `Ledger hash at step ${knowledge}` : 'Receipt fingerprint'} · <code>{snapshot.headHashAtK.slice(0, 16)}</code></span>
+          <span>{more ? <>Ledger hash at step {knowledge} · <code>{snapshot.headHashAtK.slice(0, 16)}</code></>
+            : `Receipt fingerprint · ${knowledge === 0 ? 'No receipts yet' : snapshot.chainValidAtK ? 'Verified' : 'Mismatch'}`}</span>
         </div>
       </div>
     </div>
@@ -111,10 +112,11 @@ function resetSeal({ currentTarget }: PointerEvent<HTMLDivElement>) {
   currentTarget.style.removeProperty('--ry');
 }
 
-function ChainVerifier({ chain, requests, recompute }: {
+function ChainVerifier({ chain, requests, recompute, more }: {
   chain: ReceiptsVerifyResponse;
   requests: IdentitiesResponse['jit_requests'];
   recompute: () => void;
+  more: boolean;
 }) {
   const [checks, setChecks] = useState(0);
   const [selectedSeq, setSelectedSeq] = useState(1);
@@ -122,16 +124,16 @@ function ChainVerifier({ chain, requests, recompute }: {
   const selected = receipts.find((r) => r.seq === selectedSeq) ?? receipts[0];
   return (
     <div className="lp-chapter-stage lp-chain">
-      <div className="lp-chain-svg-stage" role="region" aria-label="Linked SHA-256 audit receipt chain" tabIndex={0}>
+      <div className="lp-chain-svg-stage" role="region" aria-label={more ? 'Linked SHA-256 audit receipt chain' : 'Linked audit receipts'} tabIndex={0}>
         <svg viewBox="0 0 780 154" className="lp-chain-svg" data-testid="lp-audit-chain-svg"
-          role="group" aria-label="Select a receipt to inspect its SHA-256 link">
+          role="group" aria-label={more ? 'Select a receipt to inspect its SHA-256 link' : 'Select a receipt for details'}>
           {receipts.slice(1).map((r, i) => {
             const skipped = r.seq - receipts[i].seq - 1;
             const ox = 200 + i * 284;
             return (
               <g key={r.seq} aria-hidden="true" textAnchor="middle">
                 <rect x={ox + 6} y="47" width="84" height="22" rx="11" fill="var(--surface)" stroke="var(--rule-strong)" />
-                <text x={ox + 48} y="62" className="mono" fill="var(--muted)">prev → hash</text>
+                <text x={ox + 48} y="62" className="mono" fill="var(--muted)">{more ? 'prev → hash' : 'Linked'}</text>
                 <path d={`M${ox} 80H${ox + 96}`} stroke="var(--muted)" />
                 <path d={`M${ox + 87} 76L${ox + 95} 80L${ox + 87} 84Z`} fill="var(--muted)" />
                 {checks > 0 && chain.valid && <path key={checks} className="lp-chain-sweep" d={`M${ox} 80H${ox + 96}`}
@@ -147,7 +149,7 @@ function ChainVerifier({ chain, requests, recompute }: {
             const title = r.seq === chain.count ? (chain.valid ? 'Head sealed' : 'Head invalid')
               : r.event_type === 'demo.seed' ? 'Chain started'
               : request?.policy_decision === 'BLOCKED_WILDCARD' ? 'Wildcard blocked' : 'Request checked';
-            const actor = request?.requester_name ?? (r.event_type === 'demo.seed' ? 'Aegis system' : r.actor.replace(/^human:/, ''));
+            const actor = request?.requester_name ?? (r.event_type === 'demo.seed' ? 'AegisJIT system' : r.actor.replace(/^human:/, ''));
             return (
               <g key={r.seq} role="button" tabIndex={0}
                 aria-description={`Receipt #${r.seq}, ${title}, ${actor}, ${chain.valid ? 'verified' : 'broken'}`}
@@ -164,11 +166,11 @@ function ChainVerifier({ chain, requests, recompute }: {
                 <rect x={x + 14} y="26" width="44" height="22" rx="11" fill="var(--sunken)" stroke="var(--rule-strong)" />
                 <text x={x + 36} y="41" textAnchor="middle" className="mono" fontWeight="600" fill={active ? 'var(--accent)' : 'var(--ink)'}>#{r.seq}</text>
                 <circle cx={x + 109} cy="37" r="3" fill={chain.valid ? 'var(--emerald)' : 'var(--crimson)'} />
-                <text x={x + 174} y="41" textAnchor="end" className="mono" fill="var(--muted)">SHA-256</text>
+                <text x={x + 174} y="41" textAnchor="end" className="mono" fill="var(--muted)">{more ? 'SHA-256' : 'Receipt'}</text>
                 <text x={x + 14} y="71" fill="var(--ink)" fontSize="16" fontWeight="600">{title}</text>
                 <text x={x + 14} y="92" fill="var(--muted)">{actor}</text>
                 <text x={x + 14} y="121" className="mono" fill={chain.valid ? 'var(--emerald-ink)' : 'var(--crimson-ink)'}>
-                  {r.receipt_hash.slice(0, 8)}…{r.receipt_hash.slice(-4)}
+                  {more ? `${r.receipt_hash.slice(0, 8)}…${r.receipt_hash.slice(-4)}` : chain.valid ? 'Verified' : 'Check failed'}
                 </text>
               </g>
             );
@@ -176,11 +178,13 @@ function ChainVerifier({ chain, requests, recompute }: {
         </svg>
       </div>
       <div className="lp-receipt-detail" aria-live="polite" aria-atomic="true">
-        <code>#{selected.seq} · {selected.event_type} · {selected.subject_id}</code>
-        <dl>
-          <dt>prev_hash</dt><dd><code>{selected.prev_hash}</code></dd>
-          <dt>receipt_hash</dt><dd><code>{selected.receipt_hash}</code></dd>
-        </dl>
+        {more ? <>
+          <code>#{selected.seq} · {selected.event_type} · {selected.subject_id}</code>
+          <dl>
+            <dt>prev_hash</dt><dd><code>{selected.prev_hash}</code></dd>
+            <dt>receipt_hash</dt><dd><code>{selected.receipt_hash}</code></dd>
+          </dl>
+        </> : <p>Receipt #{selected.seq} {selected.seq === 1 ? 'starts the audit log.' : `links to receipt #${selected.seq - 1}.`}</p>}
       </div>
       <div className="lp-chain-controls">
         <div className="lp-seal" aria-hidden="true" data-tone={chain.valid ? 'scoped' : 'locked'}
@@ -197,7 +201,7 @@ function ChainVerifier({ chain, requests, recompute }: {
           <strong data-tone={chain.valid ? 'scoped' : 'locked'}>
             <SealGlyph ok={chain.valid} />{chain.valid ? 'VERIFIED' : 'BROKEN'}
           </strong>
-          <div>{chain.count} chained receipts from {chain.genesis_hash.length}-zero genesis</div>
+          <div>{chain.count} {more ? `chained receipts from ${chain.genesis_hash.length}-zero genesis` : 'linked receipts'}</div>
           {checks > 0 && <span>Recomputed at <time dateTime={chain.verified_at}>{chain.verified_at.slice(11, 19)} UTC</time></span>}
         </div>
         <button className="lp-btn" type="button" data-testid="lp-reverify-chain" onClick={() => {
@@ -205,15 +209,16 @@ function ChainVerifier({ chain, requests, recompute }: {
           setChecks((count) => count + 1);
         }}>Recompute chain</button>
       </div>
-      <div className="lp-manifest">
+      {more && <div className="lp-manifest">
         <strong>Evidence label</strong><strong>Location in signed ZIP</strong>
         {manifest.map(([label, path]) => <div key={label}><code>{label}</code><code>{path}</code></div>)}
-      </div>
+      </div>}
     </div>
   );
 }
 
 export function LandingChapters({ detailLevel }: { detailLevel: DetailLevel }) {
+  const more = detailLevel === 'more';
   const identities = useMemo(() => mockApi.identities(DEFAULT_PROFILE), []);
   const [chain, setChain] = useState(() => mockApi.verifyReceipts());
   return (
@@ -236,9 +241,10 @@ export function LandingChapters({ detailLevel }: { detailLevel: DetailLevel }) {
         <article id="audit-chain" className="lp-chapter">
           <div className="lp-chapter-copy">
             <h2>Export signed audit bundles that verify offline.</h2>
-            <p>Every approval, refusal, and policy change chains into a SHA-256 hash ledger starting from sixty-four zeroes. Export a signed ZIP with standalone verify.html and machine-readable compliance records that any auditor can verify offline.</p>
+            <p>{more ? 'Every approval, refusal, and policy change chains into a SHA-256 hash ledger starting from sixty-four zeroes. Export a signed ZIP with standalone verify.html and machine-readable compliance records that any auditor can verify offline.'
+              : 'Each decision links to the one before it. Auditors can check the signed records offline and detect changes.'}</p>
           </div>
-          <ChainVerifier requests={identities.jit_requests} chain={chain} recompute={() => setChain(mockApi.verifyReceipts())} />
+          <ChainVerifier more={more} requests={identities.jit_requests} chain={chain} recompute={() => setChain(mockApi.verifyReceipts())} />
         </article>
       </div>
     </section>

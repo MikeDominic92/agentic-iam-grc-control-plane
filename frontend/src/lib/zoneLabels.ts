@@ -10,8 +10,16 @@ const zones: Record<string, { primary: string; rawTag: string }> = {
   'Entra Tenant': { primary: 'Microsoft directory', rawTag: 'Entra Tenant' },
 };
 
-export function nodeLabels(node: BlastNode) {
+export function nodeLabels(node: BlastNode, more: boolean) {
+  if (!more && node.kind === 'grant') {
+    const primary = node.wildcard ? 'Full admin' : node.simulated ? '1h read only' : `${node.grant.privilege} access`;
+    return { primary, rawTag: node.grant.system };
+  }
   if (node.kind === 'target') {
+    if (!more) return {
+      primary: zones[node.label]?.primary ?? node.label,
+      rawTag: node.pair ? (node.pair.conflict === 'violation' ? 'Conflict' : 'One permission held') : node.subtitle,
+    };
     if (node.pair) return {
       primary: node.label,
       rawTag: `${node.pair.ruleId} · ${node.pair.conflict === 'violation' ? '2' : '1'} of 2 held`,

@@ -63,6 +63,14 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
   await test.step('Executive Guide keeps the ledger above the fold and focuses the graph', async () => {
     const guide = byId('executive-guide');
     await expect(guide).toBeVisible();
+    await expect(guide).toContainText('Stop full-admin requests, approve 1h to 4h access, and verify signed proof.');
+    await expect(guide.locator('.exec-actions button')).toHaveText(['1. Blast Radius', '2. Block Full Admin', '3. Time-Travel Replay', '30s guide']);
+    await expect(guide).not.toContainText(/\*:\*|\(L, K\)|\bJIT\b/);
+    await expect(byId('blast-node-list')).toContainText('Full admin');
+    await expect(byId('blast-radius-section')).not.toContainText(/\*:\*|\bJIT\b/);
+    await byId('detail-level-more').click();
+    await expect(guide).toContainText('Stop wildcard keys (*:*), approve 1h to 4h access, and verify signed proof.');
+    await expect(guide.locator('.exec-actions button')).toHaveText(['1. Blast Radius', '2. Block *:*', '3. Replay (L, K)', '30s guide']);
     await expect(byId('posture-strip').locator('.card')).toHaveCount(4);
     const first = byId('identity-ledger').locator('tbody tr').first();
     await expect(first).toBeVisible();
@@ -159,6 +167,7 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
   });
 
   await test.step('Block wildcard opens the evaluator with the denied statement in Inspector', async () => {
+    await byId('detail-level-less').click();
     await byId('guide-step-block').click();
     await expect(byId('view-evaluator')).toBeVisible();
     await expect(byId('inspector')).toBeVisible();
@@ -168,6 +177,8 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
     await byId('inspector-detail-toggle').click();
     await expect(byId('inspector-verdict')).toContainText('EXPLICIT_DENY');
     await expect(byId('inspector-verdict')).toContainText('SOD-001');
+    await expect(byId('inspector-cedar')).toContainText('FORBID matched');
+    await expect(byId('inspector-ed25519-proof')).toContainText('11/11 SHA-256 links verified');
     await expect(byId('inspector-provenance-pattern')).toHaveText('*:*');
     await expect(byId('inspector-diff')).toContainText('1h');
     await closeInspector(page);
@@ -213,7 +224,8 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
     await editor.fill(policy);
     await expect(byId('cedar-diagnostics')).toBeHidden();
     await expect(verdict).toHaveText('ALLOW');
-    await expect(byId('cedar-parity')).toHaveText('Differs from AWS IAM (EXPLICIT_DENY)');
+    await expect(byId('cedar-parity')).toHaveText('Differs from AegisJIT guardrail (EXPLICIT_DENY)');
+    await expect(byId('cedar-verdict')).toContainText('AWS IAM baseline: ALLOW');
 
     await byId('cedar-preset-s3-read').click();
     await byId('cedar-duration').fill('1');
@@ -227,7 +239,7 @@ test('Phase 5 walkthrough from access review to signed JIT replay', async ({ pag
     }
     await expect(verdict).toHaveText('DENY');
     await expect(byId('iam-verdict-word')).toHaveText('EXPLICIT_DENY');
-    await expect(byId('cedar-parity')).toHaveText('Matches AWS IAM (EXPLICIT_DENY)');
+    await expect(byId('cedar-parity')).toHaveText('Matches AegisJIT guardrail (EXPLICIT_DENY)');
   });
 
   const l = byId('bitemporal-l-value');

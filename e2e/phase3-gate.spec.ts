@@ -10,6 +10,21 @@ const { unzipSync, strFromU8 } = requireFront('fflate') as typeof import('fflate
 
 const sha256 = (b: Uint8Array | Buffer) => createHash('sha256').update(b).digest('hex');
 
+async function checkReceiptDetails(page: Page, count: number) {
+  const seal = page.getByTestId('rail-audit-seal');
+  const head = page.getByTestId('rail-seal-head');
+  await expect(page.getByTestId('detail-level-less')).toHaveAttribute('aria-pressed', 'true');
+  await expect(seal.locator('.seal-title')).toHaveText('Audit log');
+  await expect(head).toHaveText(`${count} signed receipts`);
+  await expect(seal.locator('.seal-alg')).toHaveText('Tamper-evident chain');
+  await expect(seal).not.toContainText(/Ed25519|SHA-256|[a-f0-9]{10}/i);
+  await page.getByTestId('detail-level-more').click();
+  await expect(seal.locator('.seal-title')).toHaveText('Chain health');
+  await expect(head).toHaveText(new RegExp(`^${count} links · [a-f0-9]{10}$`));
+  await expect(seal.locator('.seal-alg')).toHaveText('Ed25519 signing · SHA-256');
+  await expect(page.getByTestId('cta-block-wildcard').locator('.cta-long')).toHaveText('Block Wildcard *:* -> Scope 1h JIT');
+}
+
 test.describe('phase 3 project gates', () => {
   test('IAM JSON wildcard edits evaluate live to EXPLICIT_DENY citing SOD-001 with provenance and a 1h diff', async ({ page }) => {
     const t0 = Date.now();
@@ -17,6 +32,11 @@ test.describe('phase 3 project gates', () => {
     await open(page, '?tab=evaluator');
     const word = page.getByTestId('iam-verdict-word');
     await expect(word).toHaveText('ALLOW');
+    await page.getByTestId('open-evaluation-inspector').click();
+    await expect(page.getByTestId('inspector-verdict')).toContainText('Allowed for 1 hour');
+    await page.getByTestId('inspector-detail-toggle').click();
+    await expect(page.getByTestId('inspector').getByRole('heading', { name: 'Winning statement' })).toBeVisible();
+    await closeInspector(page);
     const results: Array<{ input: string; verdict: string; rules: string; pattern: string; alert: boolean }> = [];
 
     const variants: Array<{ name: string; text: string; pattern: string; alert: boolean }> = [
@@ -38,11 +58,25 @@ test.describe('phase 3 project gates', () => {
       await expect(page.getByTestId('synth-cli')).toContainText('aws iam put-role-policy');
       if (v.alert) await expect(page.getByTestId('iam-diagnostics')).toHaveAttribute('role', 'alert');
       else await expect(page.getByTestId('iam-diagnostics')).toHaveCount(0);
+      await page.getByTestId('open-evaluation-inspector').click();
+      await expect(page.getByTestId('inspector-provenance-pattern')).toHaveText(v.pattern);
+      await expect(page.getByTestId('inspector-cedar')).toContainText('FORBID matched');
+      await expect(page.getByTestId('inspector-cedar')).toContainText(`wildcard ${v.pattern} for AI agent`);
+      await expect(page.getByTestId('inspector')).not.toContainText('No rule allows this request');
+      await closeInspector(page);
       results.push({ input: v.name, verdict: (await word.textContent()) ?? '', rules: (await page.getByTestId('iam-rules').textContent()) ?? '', pattern: v.pattern, alert: v.alert });
     }
-    // Winning statement is highlighted with <mark> in the source.
+    // The denied action stays highlighted in the original document.
     await setIdentityPolicy(page, policy('*'));
     await expect(page.getByTestId('iam-winning-source').locator('mark')).toHaveText('"*"');
+    // The wildcard guardrail still applies to a person, but the agent-only Cedar forbid must not match.
+    await page.getByTestId('tuple-principal').fill('arn:aws:iam::210000000001:role/jordan.okafor');
+    await page.getByTestId('open-evaluation-inspector').click();
+    await expect(page.getByTestId('inspector-title')).toHaveText('EXPLICIT_DENY (SOD-001)');
+    await expect(page.getByTestId('inspector-cedar')).toContainText('DENY');
+    await expect(page.getByTestId('inspector-cedar')).toContainText('The request uses a wildcard.');
+    await expect(page.getByTestId('inspector')).not.toContainText(/FORBID matched|No rule allows this request/);
+    await closeInspector(page);
     writePart('gate-iam-wildcard', { pass: true, duration_ms: Date.now() - t0, variants: results, console_errors: g.consoleErrors, page_errors: g.pageErrors });
     expect(g.consoleErrors.concat(g.pageErrors)).toEqual([]);
   });
@@ -52,6 +86,8 @@ test.describe('phase 3 project gates', () => {
     const g = guard(page);
     await open(page, '?tab=evaluator');
     const summary = page.getByTestId('sod-summary');
+    await expect(summary).toContainText('4 violations across 10 users and 4 rules');
+    await checkReceiptDetails(page, 11);
     await expect(summary).toContainText('4 violations across 10 users and 4 rules');
     await expect(page.getByTestId('heat-00u-ortiz-SOD-AP')).toHaveAttribute('data-state', 'violation');
     const sticky = await page.locator('.heat-user').nth(1).evaluate((el) => getComputedStyle(el).position);
@@ -84,14 +120,22 @@ test.describe('phase 3 project gates', () => {
     const t0 = Date.now();
     const g = guard(page);
     await open(page, '?tab=crosswalk');
+    await checkReceiptDetails(page, 11);
+    await page.getByTestId('utility-trigger').click();
+    await expect(page.getByTestId('menu-verify-chain')).toBeVisible();
+    await expect(page.getByTestId('menu-export-zip')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('utility-menu')).toBeHidden();
     await expect(page.getByTestId('honesty-notice')).toHaveText('Browser-generated key proves artifact integrity and consistency, not PKI identity attestation.');
-    const grab = async () => {
-      const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('evidence-export-zip').click()]);
+    const grab = async (id = 'evidence-export-zip') => {
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId(id).click()]);
       return readFileSync((await dl.path())!);
     };
     const a = await grab();
     await expect(page.getByTestId('zip-result')).toBeVisible();
     const b = await grab();
+    await page.getByTestId('utility-trigger').click();
+    expect(Buffer.compare(a, await grab('menu-export-zip'))).toBe(0);
     const identical = Buffer.compare(a, b) === 0;
     expect(identical, 'two exports of unchanged state must be byte-identical').toBe(true);
 
@@ -172,6 +216,7 @@ test.describe('phase 3 project gates', () => {
       { view: 'entitlements', testId: 'vault-filter', sig: async (p: Page) => (await p.getByTestId('view-entitlements').innerText()).slice(0, 2000) },
     ];
     await open(page);
+    await checkReceiptDetails(page, 11);
     const rows: Array<{ input: string; value: string; deterministic: boolean; alert_or_update: boolean }> = [];
     let current = 'entitlements';
     for (const t of targets) {
@@ -200,8 +245,9 @@ test.describe('phase 3 project gates', () => {
     const t0 = Date.now();
     const g = guard(page);
     await open(page, '?tab=jit');
+    await checkReceiptDetails(page, 11);
     const seedHead = (await page.getByTestId('rail-seal-head').textContent())!;
-    expect(seedHead).toContain('11 links');
+    expect(seedHead).toBe('11 links · 799491d3dc');
 
     await page.getByTestId('jit-row-jit-006').click();
     await closeInspector(page);
@@ -222,6 +268,9 @@ test.describe('phase 3 project gates', () => {
     await expect(page.getByTestId('jit-verdict-jit-006')).toHaveText('APPROVED');
     await expect(page.getByTestId('rail-seal-head')).toContainText('12 links');
     await expect(page.getByTestId('rail-seal-head')).toContainText(fresh.slice(0, 10));
+    await page.getByTestId('detail-level-less').click();
+    await checkReceiptDetails(page, 12);
+    await expect(page.getByTestId('rail-seal-head')).toHaveText(`12 links · ${fresh.slice(0, 10)}`);
     await expect(page.getByTestId('rail-seal-state')).toHaveText('VERIFIED');
     await page.getByTestId('jit-row-jit-006').click();
     await closeInspector(page);
@@ -246,6 +295,7 @@ test.describe('phase 3 project gates', () => {
     await page.getByTestId('reset-demo').click();
     await expect(page.getByTestId('status-line')).toContainText('Reset to seed 20261207');
     await expect(page.getByTestId('jit-verdict-jit-006')).toHaveText('AWAITING HUMAN');
+    await checkReceiptDetails(page, 11);
     await expect(page.getByTestId('rail-seal-head')).toHaveText(seedHead);
     await expect(other.getByTestId('jit-verdict-jit-006')).toHaveText('AWAITING HUMAN');
     const crossTab = true;
@@ -283,9 +333,14 @@ test.describe('phase 3 project gates', () => {
     for (const f of ['jit', 'evaluator', 'connectors', 'crosswalk']) await folder(page, f);
     await page.getByTestId('cta-block-wildcard').click();
     await expect(page.getByTestId('inspector')).toBeVisible();
+    await expect(page.getByTestId('inspector-verdict')).toContainText('Blocked before human review');
+    await page.getByTestId('inspector-detail-toggle').click();
+    await expect(page.getByTestId('inspector-cedar')).toContainText('FORBID matched');
     await Promise.all([page.waitForEvent('download'), page.getByTestId('inspector-export-zip').click()]);
     await closeInspector(page);
-    await page.getByTestId('verify-chain').click();
+    await page.getByTestId('utility-trigger').click();
+    await page.getByTestId('menu-verify-chain').click();
+    await expect(page.getByTestId('status-line')).toContainText('Recomputed 11 receipts');
     const apiCalls = g.external.concat([]).length;
     writePart('gate-egress', { pass: g.external.length === 0 && g.badResponses.length === 0, duration_ms: Date.now() - t0, requests: g.requests, external_requests: g.external, http_errors: g.badResponses, api_calls: apiCalls, profiles_loaded: PROFILES });
     expect(g.external).toEqual([]);
@@ -299,6 +354,7 @@ test.describe('phase 3 project gates', () => {
       if (new URL(r.url()).pathname.startsWith('/api')) api.push(r.url());
     });
     await open(page, '?tab=jit');
+    await checkReceiptDetails(page, 11);
     await page.getByTestId('preset-clean').click();
     await page.getByTestId('evaluate-btn').click();
     await expect(page.getByTestId('eval-result')).toBeVisible();

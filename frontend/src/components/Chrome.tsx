@@ -5,7 +5,8 @@ import type { Profile, ReceiptsVerifyResponse } from '../api/types';
 import { FOLDERS, FOLDER_LABEL, type FolderId, type Theme, type ViewId } from '../lib/url';
 import type { NavCounts } from '../lib/posture';
 import { followRoute } from '../lib/router';
-import { FolderGlyph, IconArchive, IconArrow, IconChevron, IconClose, IconMenu, IconMoon, IconMore, IconRailCollapse, IconSearch, IconShield, IconSun, VaultEmblem } from './Glyphs';
+import { useApp } from '../state';
+import { FolderGlyph, IconArrow, IconChevron, IconClose, IconMenu, IconMoon, IconMore, IconRailCollapse, IconSearch, IconShield, IconSun, VaultEmblem } from './Glyphs';
 
 /* ------------------------------------------------------------------ */
 /* Control plane sidebar                                                */
@@ -37,20 +38,24 @@ const COUNT_HINT: Record<FolderId, string> = {
   entitlements: 'identities',
   jit: 'pending requests',
   evaluator: 'SoD violations',
-  connectors: 'failing syncs',
+  connectors: 'failing sync logs',
   crosswalk: 'controls',
 };
 
 export function RailContent({ view, onView, profiles, profileId, onProfile, receipts, counts, signingAlg, collapsed, onToggleCollapse, idPrefix }: RailProps) {
+  const more = useApp().detailLevel === 'more';
+  const sealTitle = more ? 'Chain health' : 'Audit log';
   const valid = receipts?.valid ?? true;
+  const sealState = receipts ? (valid ? 'VERIFIED' : 'BROKEN') : 'CHECKING';
   const current = profiles.find((p) => p.id === profileId);
   return (
     <div className="rail-inner">
       <div className="rail-head">
-        <a href="/" className="rail-home" onClick={followRoute} data-testid={`${idPrefix}-home-btn`} aria-label={collapsed ? 'Aegis home' : undefined}>
+        <a href="/" className="rail-home" onClick={followRoute} data-testid={`${idPrefix}-home-btn`}
+          aria-label={collapsed ? 'AegisJIT home' : undefined}>
           <VaultEmblem />
           <span className="rail-brand">
-            <span className="rail-title">Aegis</span>
+            <span className="rail-title">AegisJIT</span>{' '}
             <span className="rail-tagline">IAM control plane</span>
           </span>
           <span className="sr-only"> home</span>
@@ -111,7 +116,8 @@ export function RailContent({ view, onView, profiles, profileId, onProfile, rece
                   <FolderGlyph kind={f} />
                   <span className="folder-label">{FOLDER_LABEL[f]}</span>
                   {n !== null && (
-                    <span className="count-pill" data-tone={COUNT_TONE[f](n)} data-testid={`${idPrefix}-count-${f}`}>
+                    <span className="count-pill" data-tone={COUNT_TONE[f](n)} data-testid={`${idPrefix}-count-${f}`}
+                      title={`${n} ${COUNT_HINT[f]}`}>
                       {n}
                       <span className="sr-only"> {COUNT_HINT[f]}</span>
                     </span>
@@ -132,20 +138,20 @@ export function RailContent({ view, onView, profiles, profileId, onProfile, rece
         aria-current={view === 'architecture' ? 'page' : undefined}
         onClick={() => onView('architecture')}
         data-testid={`${idPrefix}-audit-seal`}
-        aria-label={collapsed ? `Cryptographic chain ${receipts ? (valid ? 'VERIFIED' : 'BROKEN') : ''}` : undefined}
+        aria-label={collapsed ? `${sealTitle} ${sealState}` : undefined}
       >
         <span className="seal-top">
           <span className="status-dot" data-tone={receipts ? (valid ? 'emerald' : 'crimson') : 'neutral'} aria-hidden="true" />
-          <span className="seal-text seal-title">Chain health</span>
+          <span className="seal-text seal-title">{sealTitle}</span>
           <span className="seal-text seal-state" data-testid={`${idPrefix}-seal-state`}>
-            {receipts ? (valid ? 'VERIFIED' : 'BROKEN') : 'CHECKING'}
+            {sealState}
           </span>
         </span>
         <span className="seal-text seal-head mono" data-testid={`${idPrefix}-seal-head`}>
-          {receipts ? `${receipts.count} links · ${receipts.head_hash.slice(0, 10)}` : 'genesis 0x00'}
+          {!receipts ? 'Checking receipts' : more ? `${receipts.count} links · ${receipts.head_hash.slice(0, 10)}` : `${receipts.count} signed receipts`}
         </span>
         <span className="seal-text seal-alg">
-          <IconShield size={13} /> {signingAlg} signing · SHA-256
+          <IconShield size={13} /> {more ? `${signingAlg} signing · SHA-256` : 'Tamper-evident chain'}
         </span>
       </button>
     </div>
@@ -191,15 +197,13 @@ export interface CommandBarProps {
   filterPlaceholder: string;
   onMenu: () => void;
   onBlockWildcard: () => void;
-  onVerify: () => void;
-  onExportZip: () => void;
-  zipBusy: boolean;
   theme: Theme;
   onTheme: () => void;
   utility: UtilityProps;
 }
 
 export function CommandBar(p: CommandBarProps) {
+  const more = useApp().detailLevel === 'more';
   return (
     <header className="cmdbar" data-testid="command-bar">
       <button type="button" className="btn btn-quiet btn-icon cmd-menu" onClick={p.onMenu} aria-label="Open navigation" data-testid="nav-menu">
@@ -233,21 +237,13 @@ export function CommandBar(p: CommandBarProps) {
       <div className="cmd-actions">
         <button type="button" className="btn btn-primary" onClick={p.onBlockWildcard} data-testid="cta-block-wildcard">
           <span className="cta-long">
-            Block Wildcard <code className="cta-code">*:*</code>
+            {more ? <>Block Wildcard <code className="cta-code">*:*</code></> : 'Block Full Admin'}
             <IconArrow size={14} className="cta-arrow" />
-            <span className="sr-only">-&gt;</span> Scope 1h JIT
+            <span className="sr-only"> -&gt; </span>{more ? 'Scope 1h JIT' : '1h Read'}
           </span>
           <span className="cta-short">
-            Block <code className="cta-code">*:*</code>
+            {more ? <>Block <code className="cta-code">*:*</code></> : 'Block Admin'}
           </span>
-        </button>
-        <button type="button" className="btn cmd-desktop-only" onClick={p.onVerify} data-testid="verify-chain">
-          <IconShield />
-          <span className="cmd-label-wide">Verify Chain</span>
-        </button>
-        <button type="button" className="btn cmd-desktop-only" onClick={p.onExportZip} disabled={p.zipBusy} data-testid="export-zip">
-          <IconArchive />
-          <span className="cmd-label-wide">Export Signed ZIP</span>
         </button>
         <UtilityMenu {...p.utility} />
         <button
@@ -287,6 +283,7 @@ export interface UtilityProps {
 const HUB_URL = 'https://mikedominic-portfolio-26.netlify.app';
 
 export function UtilityMenu(u: UtilityProps) {
+  const { detailLevel, zipBusy } = useApp();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -315,7 +312,7 @@ export function UtilityMenu(u: UtilityProps) {
   };
   const receiptSummary = u.receipts
     ? u.receipts.valid
-      ? `${u.receipts.count}/${u.receipts.count} ${u.signingAlg}`
+      ? `${u.receipts.count}/${u.receipts.count} ${detailLevel === 'more' ? u.signingAlg : 'verified'}`
       : `BROKEN · ${u.receipts.count}`
     : 'checking';
 
@@ -348,10 +345,10 @@ export function UtilityMenu(u: UtilityProps) {
                 <dd>{u.storage}</dd>
               </dl>
               <div className="menu-sep" />
-              <button type="button" className="menu-item menu-only-mobile" onClick={run(u.onVerify)} data-testid="menu-verify-chain">
+              <button type="button" className="menu-item" onClick={run(u.onVerify)} data-testid="menu-verify-chain">
                 Verify Chain
               </button>
-              <button type="button" className="menu-item menu-only-mobile" onClick={run(u.onExportZip)} data-testid="menu-export-zip">
+              <button type="button" className="menu-item" onClick={run(u.onExportZip)} disabled={zipBusy} data-testid="menu-export-zip">
                 Export Signed ZIP
               </button>
               <button type="button" className="menu-item" onClick={run(u.onReset)} disabled={u.resetBusy} data-testid="reset-demo">

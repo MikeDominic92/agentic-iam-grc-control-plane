@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../state';
-import { WILDCARD_IDENTITY_POLICY } from '../lib/iamEvaluator';
 import { ruleLabels } from '../lib/guardrails';
 import { posture, ruleTallies, inSegment, SEGMENT_LABEL, type Posture, type Segment } from '../lib/posture';
 import { BlastRadiusGraph } from '../components/BlastRadiusGraph';
@@ -72,8 +71,9 @@ function Gauge({ score, band }: { score: number; band: Posture['band'] }) {
 }
 
 function ExposureCard({ p, onSegment }: { p: Posture; onSegment: (s: Segment) => void }) {
+  const more = useApp().detailLevel === 'more';
   const rows: Array<{ seg: Segment; label: ReactNode; n: number; tone: 'crimson' | 'amber' }> = [
-    { seg: 'wildcard', label: <>Wildcard <code>*:*</code></>, n: p.wildcard, tone: 'crimson' },
+    { seg: 'wildcard', label: more ? <>Wildcard <code>*:*</code></> : 'Full-admin wildcards', n: p.wildcard, tone: 'crimson' },
     { seg: 'standing', label: 'Standing admin', n: p.standingAdmin, tone: 'amber' },
     { seg: 'terminated', label: 'Terminated, active', n: p.terminatedActive, tone: 'crimson' },
   ];
@@ -83,7 +83,7 @@ function ExposureCard({ p, onSegment }: { p: Posture; onSegment: (s: Segment) =>
         <h2 className="card-title" id="tele-exposure">
           Exposure risk score
         </h2>
-        <span className="card-note">mean of {p.exposed} exposed</span>
+        <span className="card-note">mean of {p.exposed} unique exposed (categories overlap)</span>
       </div>
       <div className="exposure-body">
         <Gauge score={p.score} band={p.band} />
@@ -212,9 +212,9 @@ function GuardrailStrip() {
           <span className="status-dot" data-tone="emerald" aria-hidden="true" />
           <span>{tallies.length}/{tallies.length} {more ? 'invariants' : 'safety checks'} active</span>
           <span className="sep" aria-hidden="true">·</span>
-          <span className="tone-crimson">{blocked} refused</span>
+          <span className="tone-crimson">{blocked} blocked</span>
           <span className="sep" aria-hidden="true">·</span>
-          <span className="tone-amber">{drift} drift</span>
+          <span className="tone-amber">{drift} policy drift</span>
         </span>
       </div>
       <TheoremBlocks />
@@ -299,7 +299,8 @@ function SortHead({ label, k, sort, onSort, className }: { label: string; k: Sor
 }
 
 function RiskLedger({ segment, onSegment, counts }: { segment: Segment; onSegment: (s: Segment) => void; counts: Record<Segment, number> }) {
-  const { identities, filter, inspect, focus } = useApp();
+  const { identities, filter, inspect, focus, detailLevel } = useApp();
+  const more = detailLevel === 'more';
   const [sort, setSort] = useState<Sort>({ key: 'risk', dir: 'descending' });
   const rows = useMemo(() => {
     if (!identities) return [];
@@ -331,7 +332,7 @@ function RiskLedger({ segment, onSegment, counts }: { segment: Segment; onSegmen
         <div className="pills" role="group" aria-label="Ledger segments">
           {(Object.keys(SEGMENT_LABEL) as Segment[]).map((s) => (
             <button key={s} type="button" className="pill" aria-pressed={segment === s} data-seg={s} onClick={() => onSegment(s)} data-testid={`segment-${s}`}>
-              {SEGMENT_LABEL[s]}
+              {s === 'wildcard' && !more ? 'Full Admin' : SEGMENT_LABEL[s]}
               <span className="pill-count num">{counts[s]}</span>
             </button>
           ))}
@@ -387,7 +388,7 @@ function RiskLedger({ segment, onSegment, counts }: { segment: Segment; onSegmen
                     <span className="chips">
                       {i.wildcard_count > 0 && (
                         <span className="chip" data-tone="crimson">
-                          <code>*:*</code> ×{i.wildcard_count}
+                          {more ? <code>*:*</code> : 'full admin'} ×{i.wildcard_count}
                         </span>
                       )}
                       {i.standing_admin_count > 0 && (
@@ -432,23 +433,12 @@ function focusGraph() {
   section.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
 }
 
-export function AccessRiskLedger() {
-  const { identities, detailLevel, focus, updateIam, goTo, inspect, say } = useApp();
+export function AccessRiskLedger({ onBlockWildcard }: { onBlockWildcard: () => void }) {
+  const { identities, detailLevel, focus, goTo } = useApp();
   const [segment, setSegment] = useState<Segment>('all');
   const [graphId, setGraphId] = useState(focus.identityId);
   useEffect(() => setGraphId(focus.identityId), [focus.identityId]);
   const p = useMemo(() => (identities ? posture(identities) : null), [identities]);
-
-  function blockWildcard() {
-    updateIam((w) => ({
-      ...w,
-      layers: { ...w.layers, identity: { ...w.layers.identity, enabled: true, text: WILDCARD_IDENTITY_POLICY } },
-      tuple: { ...w.tuple, durationHours: '1' },
-    }));
-    goTo('evaluator');
-    inspect({ kind: 'evaluation' });
-    say('Loaded *:* into the provisioning agent identity policy. Verdict EXPLICIT_DENY by SOD-001; a 1 hour scoped grant was synthesized.');
-  }
 
   if (!identities || !p) return <p className="notice">Opening the access ledger.</p>;
 
@@ -456,15 +446,19 @@ export function AccessRiskLedger() {
     <article className="folio folio-linear" data-testid="view-entitlements">
       <PageHeader
         title="Access Risk Ledger"
-        fallback="Every grant is time-boxed, approved by a named human, and written to a SHA-256 receipt chain."
         meta={
           <span className="meta-chip meta-chip-linear num" data-testid="console-status-badge">
             <span className="status-dot" data-tone="emerald" aria-hidden="true" />
             {detailLevel === 'more' ? '6/6 guardrails active · Ed25519 verified' : '6/6 safety checks active · signatures verified'}
           </span>
         }
-      />
-      <ExecutiveGuide onFocusGraph={focusGraph} onBlockWildcard={blockWildcard} onOpenReplay={() => goTo('architecture')} />
+      >
+        <p className="standfirst" data-testid="standfirst">
+          {detailLevel === 'more' ? 'Block an AI agent wildcard grant before it reaches production.'
+            : 'Block an AI agent full-admin request before it reaches production.'}
+        </p>
+      </PageHeader>
+      <ExecutiveGuide onFocusGraph={focusGraph} onBlockWildcard={onBlockWildcard} onOpenReplay={() => goTo('architecture')} />
       <div className="posture-shell" data-testid="posture-strip">
         <div className="telemetry telemetry-linear">
           <ExposureCard p={p} onSegment={setSegment} />

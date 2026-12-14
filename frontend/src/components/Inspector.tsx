@@ -4,7 +4,7 @@ import { useApp, provenanceText, type InspectorSubject } from '../state';
 import { api, ApiError } from '../api/client';
 import type { ConnectorDebugResponse, Identity, JitRequest } from '../api/types';
 import { PRIMARY_TENANT } from '../api/seedData';
-import { EVIDENCE_TTL_DAYS, SEED_AS_OF, parseContext, statementSource, synthesize, type Provenance, type Synthesis } from '../lib/iamEvaluator';
+import { EVIDENCE_TTL_DAYS, SEED_AS_OF, isWild, parseContext, statementSource, synthesize, type Provenance, type Synthesis } from '../lib/iamEvaluator';
 import { SEED_CEDAR_POLICIES, evaluateCedar } from '../lib/cedarEvaluator';
 import { THEOREMS, proofFor, ruleLabels, rulesForRequest } from '../lib/guardrails';
 import { citationsFor } from '../lib/policy';
@@ -15,13 +15,11 @@ import { CodeBlock, Diff } from './CodeBlock';
 import { IconClose, IconShield } from './Glyphs';
 import { Avatar, RiskMeter } from './IdentityBits';
 
-const isWild = (s: string) => /^\*$|^\*:\*$|^action:\*$|^[a-z0-9-]+:\*$/i.test(s.trim()) || s.trim() === '*';
-
-export function ProvenanceLine({ p, testId }: { p: Provenance | null; testId?: string }) {
+export function ProvenanceLine({ p, label, testId }: { p: Provenance | null; label: string; testId?: string }) {
   if (!p) return null;
   return (
     <p className="provenance" data-testid={testId}>
-      <span className="sr-only">Winning statement provenance: </span>
+      <span className="sr-only">{label} provenance: </span>
       <mark>{p.policy}</mark>
       <span className="arrow" aria-hidden="true">
         {'->'}
@@ -120,20 +118,27 @@ function SummaryCard({ title, tone, children }: { title: string; tone: string; c
   );
 }
 
-function Properties({ rows }: { rows: [string, string][] }) {
+function Properties({ rows, headline = 'Properties' }: { rows: [string, ReactNode, string?][]; headline?: string }) {
   return (
     <div className="lin-props-panel">
-      <span className="lin-props-head">Properties</span>
-      <dl className="lin-props">
-        {rows.map(([label, value]) => (
+      <span className="lin-props-head">{headline}</span>
+      <dl className="lin-props" aria-label="Properties">
+        {rows.map(([label, value, tone]) => (
           <div key={label} className="lin-prop">
             <dt className="lin-prop-k">{label}</dt>
-            <dd className="lin-prop-v">{value}</dd>
+            <dd className="lin-prop-v">
+              {tone && <span className="status-dot" data-tone={tone} aria-hidden="true" />}
+              <span>{value}</span>
+            </dd>
           </div>
         ))}
       </dl>
     </div>
   );
+}
+
+function readOnly(s: Synthesis) {
+  return s.actions.every((action) => /:(Get|List|Describe|Filter)/i.test(action));
 }
 
 function EvaluationSummary({ requester }: { requester: string }) {
@@ -147,20 +152,19 @@ function EvaluationSummary({ requester }: { requester: string }) {
   const reason = fullAccess ? 'The request would give full admin access to every resource.'
     : guardrails.length ? THEOREMS.find((t) => t.id === guardrails[0].rule)!.summary
     : verdict === 'ALLOW' ? 'The request passed the safety checks. A teammate still needs to approve it.'
-    : verdict === 'INDETERMINATE' ? 'Aegis could not check the request. Review the policy and request details before trying again.'
+    : verdict === 'INDETERMINATE' ? 'AegisJIT could not check the request. Review the policy and request details before trying again.'
     : verdict === 'IMPLICIT_DENY' ? 'No permission covers this request.' : 'A cloud policy blocks this request.';
-  const readOnly = synthesis?.actions.every((action) => /:(Get|List|Describe|Filter)/i.test(action));
   const invoice = synthesis?.actions.includes('s3:GetObject') && synthesis.resource.includes('/invoices/');
   return (
     <>
       <section className="drawer-section" data-testid="inspector-verdict">
         <SummaryCard title={decision} tone={verdictTone(verdict)}>
-          {reason} {synthesis && 'Aegis prepared a narrower request for one hour. No access was granted.'}
+          {reason} {synthesis && 'AegisJIT prepared a narrower request for one hour. No access was granted.'}
         </SummaryCard>
         <Properties rows={[
           ['Decision', decision],
           ['Safety check', guardrails.map((g) => ruleLabels[g.rule]).join(', ') || (verdict === 'ALLOW' ? 'All passed' : 'Cloud permission check')],
-          ['Replacement window', synthesis ? (readOnly ? '1-hour read-only' : '1 hour') : 'No replacement'],
+          ['Replacement window', synthesis ? (readOnly(synthesis) ? '1-hour read-only' : '1 hour') : 'No replacement'],
           ['Requester', name],
           ['Approval', 'Teammate sign-off required'],
         ]} />
@@ -181,124 +185,88 @@ function EvaluationSummary({ requester }: { requester: string }) {
   );
 }
 
-function CedarProof() {
-  const { workbench, evaluation, identities } = useApp();
+function EvaluationBody() {
+  const { evaluation: ev, workbench, detailLevel, identities, receipts, signingAlg } = useApp();
   const { principalArn, action, resource, durationHours, principalStatus, approverId, contextJson } = workbench.iam.tuple;
+  const principalLabel = principalArn.split('/').pop() || principalArn;
+  if (detailLevel === 'less') return <EvaluationSummary requester={principalLabel} />;
+
   const { ctx, error } = parseContext(contextJson);
-  const handle = ctx.values['aws:username']?.[0] ?? principalArn.split('/').pop();
+  const handle = ctx.values['aws:username']?.[0] ?? principalLabel;
   const who = identities?.identities.find((i) => i.email.split('@')[0] === handle);
   const tenant = ctx.values['aegis:TokenTenant']?.[0] ?? who?.tenant ?? PRIMARY_TENANT;
   const collected = ctx.values['aegis:EvidenceCollectedAt']?.[0];
   const age = collected ? (Date.parse(SEED_AS_OF) - Date.parse(collected)) / 86_400_000 : 0;
+  // Check the grant that tripped the guardrail. Keep the concrete IAM tuple for synthesis.
+  const wildcard = ev.winning && isWild(ev.winning.pattern) ? ev.winning.pattern : null;
+  const principalType = who?.principal_type ?? 'ai_agent';
   const cedar = evaluateCedar(SEED_CEDAR_POLICIES, {
-    principal: principalArn, action, resource,
+    principal: principalArn, action: wildcard ?? action, resource,
     context: {
-      principalType: who?.principal_type ?? 'human', principalStatus, durationHours: Number(durationHours),
+      principalType, principalStatus, durationHours: Number(durationHours),
       approverId: approverId === handle ? principalArn : approverId,
       tenant, targetTenant: ctx.values['aegis:TargetTenant']?.[0] ?? tenant,
       evidenceExpired: !Number.isFinite(age) || age > EVIDENCE_TTL_DAYS,
     },
   });
-  const iam = evaluation.verdict;
-  const matches = (iam === 'ALLOW' ? 'ALLOW' : 'DENY') === cedar.verdict;
-  const parity = iam === 'INDETERMINATE' || error || cedar.errors.length ? 'Cannot compare with' : matches ? 'Matches' : 'Differs from';
-  return (
-    <section className="drawer-section inspector-cedar" data-testid="inspector-cedar">
-      <h3>Cedar policy</h3>
-      <div className="lin-issue-summary">
-        <div className="lin-issue-state">
-          <span className="status-dot" data-tone={cedar.verdict === 'ALLOW' ? 'emerald' : 'crimson'} aria-hidden="true" />
-          <strong className="mono">{cedar.verdict}</strong>
-          <span>{parity} AWS IAM ({iam})</span>
-        </div>
-        <p className="lin-issue-note">{error || cedar.errors[0] || cedar.plainSummary}</p>
-      </div>
-      <CodeBlock title="Cedar policy source" text={SEED_CEDAR_POLICIES} testId="inspector-cedar-source" />
-    </section>
-  );
-}
-
-function EvaluationBody() {
-  const { evaluation: ev, workbench, detailLevel } = useApp();
-  const principalLabel = workbench.iam.tuple.principalArn.split('/').pop() || workbench.iam.tuple.principalArn;
-  if (detailLevel === 'less') return <EvaluationSummary requester={principalLabel} />;
+  const forbidden = cedar.matchedForbids.length > 0;
+  const cedarVerdict = forbidden ? 'FORBID matched' : cedar.verdict;
+  const matches = forbidden ? cedar.matchedForbids : cedar.matchedPermits;
+  const explanation = forbidden && wildcard && principalType === 'ai_agent'
+    ? `Cedar forbid rule matched wildcard ${wildcard} for AI agent.`
+    : cedar.plainSummary;
+  const rules = ev.guardrails.map(g => g.rule).join(', ');
+  const overridden = ev.awsVerdict === 'ALLOW' && ev.verdict !== 'ALLOW';
+  const headline = overridden && wildcard && ev.winning
+    ? `Refused by ${rules}: ${ev.winning.sid} grants ${wildcard}, overriding AWS baseline.`
+    : ev.headline;
+  const statementLabel = ev.verdict === 'ALLOW' ? 'Winning statement' : 'Offending statement';
   const src = statementSource(workbench.iam, ev.winning);
-  const rulesText = ev.guardrails.length ? ev.guardrails.map((g) => g.rule).join(', ') : 'None tripped';
-  const windowText = ev.synthesis
-    ? `1h JIT (expires ${ev.synthesis.notAfter.slice(11, 16)} UTC)`
-    : `${workbench.iam.tuple.durationHours || '1'}h requested`;
+  const quoted = src?.match.startsWith('"') && src.match.endsWith('"');
   return (
     <>
-      <section className="drawer-section" data-testid="inspector-verdict">
-        <div className="lin-issue-summary" data-verdict={ev.verdict}>
-          <div className="lin-issue-state">
-            <span className="status-dot" data-tone={verdictTone(ev.verdict)} aria-hidden="true" />
-            <span className="lin-issue-verdict mono">{ev.verdict}</span>
-            {ev.guardrails.length > 0 && <span className="lin-issue-rule mono">{rulesText}</span>}
-          </div>
-          <p className="lin-issue-headline">{ev.headline}</p>
-          {ev.verdict !== ev.awsVerdict && (
-            <p className="lin-issue-note">
-              AWS evaluation alone: {ev.awsVerdict}. The AegisJIT guardrail overlay overrides it.
-            </p>
-          )}
-        </div>
-        <div className="lin-props-panel">
-          <span className="lin-props-head">Properties</span>
-          <dl className="lin-props">
-            <div className="lin-prop">
-              <dt className="lin-prop-k">Verdict</dt>
-              <dd className="lin-prop-v">
-                <span className="status-dot" data-tone={verdictTone(ev.verdict)} aria-hidden="true" />
-                <span className="mono">{ev.verdict}</span>
-              </dd>
-            </div>
-            <div className="lin-prop">
-              <dt className="lin-prop-k">AWS baseline</dt>
-              <dd className="lin-prop-v">
-                <span className="status-dot" data-tone={verdictTone(ev.awsVerdict)} aria-hidden="true" />
-                <span className="mono">{ev.awsVerdict}</span>
-              </dd>
-            </div>
-            <div className="lin-prop">
-              <dt className="lin-prop-k">Guardrail rule</dt>
-              <dd className="lin-prop-v">
-                <span className="status-dot" data-tone={ev.guardrails.length ? 'crimson' : 'emerald'} aria-hidden="true" />
-                <span className="mono">{rulesText}</span>
-              </dd>
-            </div>
-            <div className="lin-prop">
-              <dt className="lin-prop-k">Scoped window</dt>
-              <dd className="lin-prop-v">
-                <span className="status-dot" data-tone={ev.synthesis ? 'emerald' : 'neutral'} aria-hidden="true" />
-                <span className="mono num">{windowText}</span>
-              </dd>
-            </div>
-            <div className="lin-prop">
-              <dt className="lin-prop-k">Principal</dt>
-              <dd className="lin-prop-v">
-                <span className="mono">{principalLabel}</span>
-              </dd>
-            </div>
-          </dl>
-        </div>
+      <section className="drawer-section evaluation-matrix" data-testid="inspector-verdict">
+        <Properties headline={headline} rows={[
+          ['AWS IAM baseline', <>{ev.awsVerdict}{overridden && wildcard && <span className="lin-issue-note"> grants {wildcard}</span>}</>, overridden ? 'amber' : verdictTone(ev.awsVerdict)],
+          ['AegisJIT guardrail', rules ? `${ev.verdict} (${rules})` : ev.verdict, verdictTone(ev.verdict)],
+          ['Cedar policy', cedarVerdict, cedar.verdict === 'ALLOW' ? 'emerald' : 'crimson'],
+          ['Safe replacement', ev.synthesis ? (readOnly(ev.synthesis) ? '1h read-only' : '1h scoped') : 'None', 'neutral'],
+          ['Principal', principalLabel],
+        ]} />
       </section>
       {ev.winning && (
         <section className="drawer-section">
-          <h3>Winning statement</h3>
-          <ProvenanceLine p={ev.winning} testId="inspector-provenance" />
+          <h3>{statementLabel}</h3>
+          <ProvenanceLine p={ev.winning} label={statementLabel} testId="inspector-provenance" />
           {src && (
-            <pre className="codeblock-pre" tabIndex={0} aria-label="Winning statement source">
+            <pre className="codeblock-pre" tabIndex={0} aria-label={`${statementLabel} source`}>
               <code>
-                {src.before}
-                <mark>{src.match}</mark>
-                {src.after}
+                {src.before}{quoted && '"'}
+                <mark>{quoted ? src.match.slice(1, -1) : src.match}</mark>
+                {quoted && '"'}{src.after}
               </code>
             </pre>
           )}
         </section>
       )}
-      <CedarProof />
+      <section className="drawer-section inspector-cedar" data-testid="inspector-cedar">
+        <div className="lin-issue-state">
+          <h3>Cedar policy</h3>
+          <strong className={cedar.verdict === 'ALLOW' ? 'word-allow mono' : 'word-deny mono'}>{cedarVerdict}</strong>
+        </div>
+        <p className="lin-issue-note">{error || cedar.errors[0] || explanation}</p>
+        <CodeBlock title={matches.length ? 'Matched Cedar policy source' : 'Cedar policy source'}
+          text={matches.map(statement => statement.source).join('\n\n') || SEED_CEDAR_POLICIES} testId="inspector-cedar-source" />
+      </section>
+      <section className="drawer-section receipt-proof" data-testid="inspector-ed25519-proof">
+        <h3>{signingAlg} receipt proof</h3>
+        <p className="mono">
+          {receipts ? <><span className="status-dot" data-tone={receipts.valid ? 'emerald' : 'crimson'} aria-hidden="true" />
+            {signingAlg} · {receipts.valid ? `${receipts.count}/${receipts.count} SHA-256 links verified` : 'SHA-256 verification failed'} · head {receipts.head_hash.slice(0, 12)}
+          </> : 'Checking receipts'}
+        </p>
+        <p className="lin-issue-note">Hashes link the receipts. The browser signs the ZIP on export.</p>
+      </section>
       {ev.synthesis ? (
         <SynthesisBlock s={ev.synthesis} prefix="inspector" />
       ) : (
@@ -398,7 +366,7 @@ function IdentityBody({ id }: { id: string }) {
         <>
           <section className="drawer-section">
             <h3>Winning grant</h3>
-            <ProvenanceLine p={{ layer: 'identity', policy: `${wild.system} grant ${wild.id}`, sid: wild.resource.split(/[:/]/).pop() || wild.id, index: 0, field: 'Action', pattern: wild.permission }} testId="inspector-provenance" />
+            <ProvenanceLine label="Winning grant" p={{ layer: 'identity', policy: `${wild.system} grant ${wild.id}`, sid: wild.resource.split(/[:/]/).pop() || wild.id, index: 0, field: 'Action', pattern: wild.permission }} testId="inspector-provenance" />
           </section>
           <SynthesisBlock s={synth} prefix="inspector" />
         </>
@@ -501,8 +469,8 @@ function RequestProof({ request: r }: { request: JitRequest }) {
       {synth && (
         <>
           <section className="drawer-section">
-            <h3>Winning statement</h3>
-            <ProvenanceLine p={{ layer: 'identity', policy: `${r.system} request ${r.id}`, sid: r.requester_name, index: 0, field: 'Action', pattern: r.scope }} testId="inspector-provenance" />
+            <h3>Offending statement</h3>
+            <ProvenanceLine label="Offending statement" p={{ layer: 'identity', policy: `${r.system} request ${r.id}`, sid: r.requester_name, index: 0, field: 'Action', pattern: r.scope }} testId="inspector-provenance" />
           </section>
           <SynthesisBlock s={synth} prefix="inspector" />
         </>
@@ -808,14 +776,14 @@ export function Inspector({ subject, onClose }: { subject: InspectorSubject | nu
               <IconClose />
             </Dialog.Close>
           </header>
-          <div className="drawer-body">
+          <div className="drawer-body" data-evaluation={shown?.kind === 'evaluation' && detailLevel === 'more'}>
             <button
               type="button"
               className="btn btn-accent-soft inspector-detail-toggle"
               data-testid="inspector-detail-toggle"
               onClick={() => setDetailLevel(detailLevel === 'less' ? 'more' : 'less')}
             >
-              {detailLevel === 'less' ? 'Show technical proof (Cedar, Ed25519, AWS IAM JSON)' : 'Switch to plain-English summary'}
+              {detailLevel === 'less' ? 'Show technical proof' : 'Switch to plain-English summary'}
             </button>
             {body}
             {shown && <EvidenceSection />}

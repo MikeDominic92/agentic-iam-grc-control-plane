@@ -66,11 +66,12 @@ function SimulationSummary({ model }: { model: BlastGraphModel }) {
 const NODE_WIDTH = 154;
 
 function GraphCanvas({ model }: { model: BlastGraphModel }) {
+  const more = useApp().detailLevel === 'more';
   const { edges, hopDepth } = model;
   // Expand the model's 40..320 row span so dense columns still have 44px targets.
   const rows = Math.max(...['grant', 'target'].map((kind) => model.nodes.filter((n) => n.kind === kind).length));
   const span = Math.max(280, (rows - 1) * 50);
-  const nodes = model.nodes.map((n) => ({ ...n, y: 50 + (n.y - 40) * span / 280 }));
+  const nodes = model.nodes.map((n) => ({ ...n, ...nodeLabels(n, more), y: 50 + (n.y - 40) * span / 280 }));
   const stageRef = useRef<HTMLDivElement>(null);
   const [selection, setSelectedNodeId] = useState('');
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -87,9 +88,8 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
 
   if (!principal || !selected) return null;
   const selectedNodeId = selected.id;
-  const selectedLabel = nodeLabels(selected).primary;
   const connected = connectedPaths(edges, selectedNodeId);
-  const resources = selected.kind === 'target' && !selected.pair
+  const resources = more && selected.kind === 'target' && !selected.pair
     ? [...new Set(edges.filter((edge) => edge.to === selected.id).map((edge) => edge.label))]
     : [];
 
@@ -100,7 +100,7 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
           viewBox={`0 0 760 ${span + 84}`}
           className="blast-svg"
           role="img"
-          aria-label={`Blast radius for ${principal.label}, ${model.simulated ? 'simulated 1h JIT' : 'current'} grants${hopDepth === 2 ? ', targets and separation of duties' : ''}`}
+          aria-label={`Blast radius for ${principal.label}, ${model.simulated ? 'simulated one-hour' : 'current'} grants${hopDepth === 2 ? ', targets and separation of duties' : ''}`}
           data-testid="blast-svg"
         >
           <text x="95" y="15">Owner</text>
@@ -122,12 +122,12 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
                 data-conflict={edge.pair?.conflict}
                 d={`M ${start} ${from.y} C ${mid} ${from.y}, ${mid} ${to.y}, ${end} ${to.y}`}
               >
-                <title>{edge.label}</title>
+                <title>{more ? edge.label : `${from.primary} to ${to.primary}`}</title>
               </path>
             );
           })}
           {nodes.map((n) => {
-            const { primary, rawTag } = nodeLabels(n);
+            const { primary, rawTag } = n;
             return (
               <g
                 key={n.id}
@@ -137,7 +137,7 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
                 data-selected={selectedNodeId === n.id}
                 onClick={() => setSelectedNodeId(n.id)}
               >
-                <title>{[n.label, n.subtitle, n.detail].filter(Boolean).join(' · ')}</title>
+                <title>{(more ? [n.label, n.subtitle, n.detail] : [primary, rawTag]).filter(Boolean).join(' · ')}</title>
                 <rect x={n.x - NODE_WIDTH / 2} y={n.y - 22} width={NODE_WIDTH} height="44" rx="8" />
                 <circle cx={n.x - NODE_WIDTH / 2 + 11} cy={n.y} r="3.5" />
                 <text x={n.x + 5} y={n.y + (rawTag ? -2 : 4)}>{shorten(primary, 20)}</text>
@@ -153,23 +153,23 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
             key={n.id}
             type="button"
             className="pill"
-            aria-label={`${n.kind === 'target' && n.pair ? 'SoD' : n.kind}, ${n.label}`}
+            aria-label={`${n.kind === 'target' && n.pair ? 'SoD' : n.kind}, ${more ? n.label : n.primary}`}
             aria-pressed={selectedNodeId === n.id}
             data-testid={`blast-node-${n.id}`}
             onClick={() => setSelectedNodeId(n.id)}
           >
-            <span>{n.label}</span>
+            <span>{more ? n.label : n.primary}</span>
           </button>
         ))}
       </div>
       <p className="blast-detail rule-spec" aria-live="polite" data-testid="blast-node-detail">
-        <strong>{selectedLabel}</strong>
-        {selectedLabel !== selected.label && <> · <code>{selected.label}</code></>}
+        <strong>{selected.primary}</strong>
+        {more && selected.primary !== selected.label && <> · <code>{selected.label}</code></>}
         {selected.kind === 'target' && selected.pair && (
           <> · <span className="chip" data-tone={nodeTone(selected)}>{selected.pair.conflict === 'violation' ? 'SoD violation' : 'Partial SoD pair'}</span></>
         )}
-        {selected.subtitle && <> · {selected.subtitle}</>}
-        {' · '}<code>{selected.detail}</code>
+        {more ? <>{selected.subtitle && <> · {selected.subtitle}</>} · <code>{selected.detail}</code></>
+          : selected.rawTag && <> · {selected.rawTag}</>}
         {resources.map((resource) => <code key={resource}> · {resource}</code>)}
       </p>
     </>
@@ -177,7 +177,7 @@ function GraphCanvas({ model }: { model: BlastGraphModel }) {
 }
 
 export function BlastRadiusGraph({ selectedIdentityId, onSelectIdentity }: BlastRadiusGraphProps) {
-  const { identities, profile, focus, inspect } = useApp();
+  const { identities, profile, focus, inspect, detailLevel } = useApp();
   const preferredId = selectedIdentityId || focus.identityId || profile?.focus.identity_id || 'ag-02';
   const [choice, setChoice] = useState<string>();
   const [hopDepth, setHopDepth] = useState<1 | 2>(2);
@@ -233,7 +233,7 @@ export function BlastRadiusGraph({ selectedIdentityId, onSelectIdentity }: Blast
           disabled={!activeId}
           data-testid="blast-simulate-1h"
         >
-          {simulate1h ? 'Reset to Current Grants' : 'Simulate 1h JIT Scope'}
+          {simulate1h ? 'Reset to Current Grants' : detailLevel === 'more' ? 'Simulate 1h JIT Scope' : 'Simulate 1h read'}
         </button>
         <button
           type="button"

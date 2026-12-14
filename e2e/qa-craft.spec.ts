@@ -155,66 +155,69 @@ for (const theme of THEMES) {
         }
         if (mobile && v !== 'landing') await expect(page.getByTestId('nav-drawer')).toBeHidden();
         await expect(page.getByTestId('detail-level-less')).toHaveAttribute('aria-pressed', 'true');
-        await page.evaluate(() => window.scrollTo(0, 0));
-        const a = await audit(page, mobile);
-        views[v] = a;
-        axeViolations.push(...await scanAccessibility(page, frame, v));
-        if (v === 'entitlements' && f.width === 390) {
-          await page.getByTestId('nav-menu').click();
-          const home = page.getByTestId('drawer-home-btn');
-          await expect(home).toBeVisible();
-          await expect(home).toHaveAccessibleName('Aegis IAM control plane home');
-          axeViolations.push(...await scanAccessibility(page, frame, 'nav-drawer'));
-          await page.getByTestId('nav-close').click();
-          await expect(page.getByTestId('nav-drawer')).toBeHidden();
-        }
-        const context = `${frame} ${v}`;
-        // Collect every affected view before failing the frame.
-        if (a.horizontal_overflow_px || a.small_touch_targets.length || a.clipped_command_bar.length) {
-          console.log(context, JSON.stringify({
-            overflow_px: a.horizontal_overflow_px, elements: a.overflowing_elements,
-            small_touch_targets: a.small_touch_targets, clipped_command_bar: a.clipped_command_bar,
-          }));
-        }
-        expect.soft(a.horizontal_overflow_px, `${context} overflow`).toBe(0);
-        expect.soft(a.small_touch_targets, `${context} touch targets`).toEqual([]);
-        expect.soft(a.clipped_command_bar, `${context} command bar`).toEqual([]);
-        expect(a.inter_families, `${context} font families`).toEqual([]);
-        expect(a.glass_on_content, `${context} glass on content`).toEqual([]);
-        expect(a.fonts_loaded, `${context} fonts`).toEqual({ instrument_sans: true, ibm_plex_sans: true, fira_code: true });
-        expect(a.computed.h1).toContain('Instrument Sans');
-        expect(a.computed.body).toContain('IBM Plex Sans');
-        expect(a.computed.mono).toContain('Fira Code');
-        expect(a.command_bar_glass).toBe('none');
-
-        const checkMore = f.width === 320 || f.width === 390 || (f.width === 1440 && theme === 'dark');
-        if (checkMore && ['landing', 'entitlements', 'architecture', 'inspector'].includes(v)) {
-          const drawerToggle = page.getByTestId('inspector-detail-toggle');
-          await (v === 'inspector' ? drawerToggle : page.getByTestId('detail-level-more')).click();
-          await expect(page.getByTestId('detail-level-more')).toHaveAttribute('aria-pressed', 'true');
-          if (v === 'architecture') await page.getByTestId('bitemporal-milestone-orphaned-read').click();
+        const toggle = (level: string) => page.getByTestId(v === 'inspector' ? 'inspector-detail-toggle' : `detail-level-${level}`);
+        for (const level of ['less', 'more']) {
+          const more = level === 'more';
+          const view = more ? `${v}-more` : v;
+          const context = `${frame} ${view}`;
+          if (more) await toggle(level).click();
+          await expect(page.getByTestId(`detail-level-${level}`)).toHaveAttribute('aria-pressed', 'true');
+          if (more && v === 'architecture') await page.getByTestId('bitemporal-milestone-orphaned-read').click();
           await page.mouse.move(0, 0);
-          await page.evaluate(() => {
+          await page.evaluate(async () => {
             window.scrollTo(0, 0);
+            await document.fonts.ready;
             const finite = document.getAnimations().filter((anim) => anim.effect?.getComputedTiming().iterations !== Infinity);
             return Promise.all(finite.map((anim) => anim.finished.catch(() => undefined)));
           });
-          const more = await audit(page, mobile);
-          moreViews[v] = more;
-          axeViolations.push(...await scanAccessibility(page, frame, `${v}-more`));
-          expect.soft(more.horizontal_overflow_px, `${context} more overflow`).toBe(0);
-          expect.soft(more.small_touch_targets, `${context} more touch targets`).toEqual([]);
-          expect.soft(more.clipped_command_bar, `${context} more command bar`).toEqual([]);
+          const a = await audit(page, mobile);
+          (more ? moreViews : views)[v] = a;
+          axeViolations.push(...await scanAccessibility(page, frame, view));
+          if (a.horizontal_overflow_px || a.small_touch_targets.length || a.clipped_command_bar.length) {
+            console.log(context, JSON.stringify({
+              overflow_px: a.horizontal_overflow_px, elements: a.overflowing_elements,
+              small_touch_targets: a.small_touch_targets, clipped_command_bar: a.clipped_command_bar,
+            }));
+          }
+          expect.soft(a.horizontal_overflow_px, `${context} overflow`).toBe(0);
+          expect.soft(a.small_touch_targets, `${context} touch targets`).toEqual([]);
+          expect.soft(a.clipped_command_bar, `${context} command bar`).toEqual([]);
+          expect(a.inter_families, `${context} font families`).toEqual([]);
+          expect(a.glass_on_content, `${context} glass on content`).toEqual([]);
+          expect(a.fonts_loaded, `${context} fonts`).toEqual({ instrument_sans: true, ibm_plex_sans: true, fira_code: true });
+          expect(a.computed.h1).toContain('Instrument Sans');
+          expect(a.computed.body).toContain('IBM Plex Sans');
+          expect(a.computed.mono).toContain('Fira Code');
+          expect(a.command_bar_glass).toBe('none');
+          if (v === 'entitlements' && f.width === 390) {
+            await page.getByTestId('nav-menu').click();
+            const home = page.getByTestId('drawer-home-btn');
+            await expect(home).toBeVisible();
+            await expect(home).toHaveAccessibleName('AegisJIT IAM control plane home');
+            await expect(page.getByTestId('drawer-seal-head')).toHaveText(more ? '11 links · 799491d3dc' : '11 signed receipts');
+            axeViolations.push(...await scanAccessibility(page, frame, `nav-drawer-${level}`));
+            await page.getByTestId('nav-close').click();
+            await expect(page.getByTestId('nav-drawer')).toBeHidden();
+          }
           if (f.width === 1440) {
+            if (v === 'landing') await expect(page.getByTestId('lp-hero-attribution')).toBeInViewport({ ratio: 1 });
+            if (v === 'entitlements') await expect(page.getByTestId('identity-ledger').locator('tbody tr').nth(5)).toBeInViewport({ ratio: 1 });
+            if (more && v === 'inspector') {
+              await expect(page.getByTestId('inspector-cedar-source')).toBeInViewport({ ratio: 1 });
+              await expect(page.getByTestId('inspector-ed25519-proof')).toBeInViewport({ ratio: 1 });
+            }
+          }
+          if (more && f.width === 1440) {
             if (v === 'landing') await screenshot('-landing-more');
             if (v === 'entitlements') await screenshot('-more');
             if (v === 'inspector') await screenshot('-inspector-more');
             if (v === 'architecture') await screenshot('-replay-more', '#bitemporal-replay');
           }
-          await (v === 'inspector' ? drawerToggle : page.getByTestId('detail-level-less')).click();
-          await expect(page.getByTestId('detail-level-less')).toHaveAttribute('aria-pressed', 'true');
-          await page.evaluate(() => window.scrollTo(0, 0));
         }
+        await toggle('less').click();
+        await expect(page.getByTestId('detail-level-less')).toHaveAttribute('aria-pressed', 'true');
+        await page.mouse.move(0, 0);
+        await page.evaluate(() => window.scrollTo(0, 0));
 
         if (v === 'landing') {
           if (keyDevice && !(f.width === 320 && theme === 'dark')) await screenshot('-landing');
@@ -264,6 +267,9 @@ for (const theme of THEMES) {
 
 test('reduced motion and reduced transparency fall back cleanly', async ({ page }) => {
   await open(page);
+  await expect(page.getByTestId('rail-seal-head')).toHaveText('11 signed receipts');
+  await page.getByTestId('detail-level-more').click();
+  await expect(page.getByTestId('rail-seal-head')).toHaveText('11 links · 799491d3dc');
   await page.getByTestId('utility-trigger').click();
   await expect(page.getByTestId('utility-menu')).toBeVisible();
   expect(await page.getByTestId('utility-trigger').getAttribute('data-glass-morphing')).toBe('true');

@@ -3,7 +3,7 @@ import { mockApi } from '../api/mockEngine';
 import { DEFAULT_PROFILE, MAX_JIT_HOURS } from '../api/seedData';
 import { buildBlastRadius, type BlastGraphModel } from '../lib/blastRadius';
 import { CEDAR_PRESETS, SEED_CEDAR_POLICIES, evaluateCedar } from '../lib/cedarEvaluator';
-import { WILDCARD_IDENTITY_POLICY, evaluateWorkbench, seedWorkbench, type EvaluationResult, type Synthesis } from '../lib/iamEvaluator';
+import { WILDCARD_IDENTITY_POLICY, evaluateWorkbench, isWild, seedWorkbench, type EvaluationResult, type Synthesis } from '../lib/iamEvaluator';
 import { followRoute } from '../lib/router';
 import type { DetailLevel } from '../lib/storage';
 import { connectedPaths, edgeClass, nodeLabels, nodeTone, shorten } from '../lib/zoneLabels';
@@ -18,7 +18,7 @@ type WorkbenchProps = {
 };
 
 const scenarios = [
-  { id: 'wildcard', label: 'AI bot asks for Full Admin *:*', cedar: 1 },
+  { id: 'wildcard', label: 'AI bot asks for Full Admin', cedar: 1 },
   { id: 'scoped', label: 'Scoped 1-hour read-only grant', cedar: 0 },
   { id: 'duration', label: '8-hour standing request', cedar: 2 },
   { id: 'terminated', label: 'Departed employee request', cedar: 3 },
@@ -93,7 +93,7 @@ export function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
 
 const columns = ['owner', 'principal', 'grant', 'target'];
 
-function BlastDiagram({ graph }: { graph: BlastGraphModel }) {
+function BlastDiagram({ graph, more }: { graph: BlastGraphModel; more: boolean }) {
   const [selected, setSelected] = useState('');
   const groups = columns.map((kind) => graph.nodes.filter((node) => node.kind === kind));
   // Let the drawing grow vertically for high fan-out grants. Keep every node
@@ -102,10 +102,10 @@ function BlastDiagram({ graph }: { graph: BlastGraphModel }) {
   const nodes = groups.flatMap((group, column) => {
     const gap = Math.min(80, (height - 88) / Math.max(1, group.length - 1));
     const start = (height - 20 - (group.length - 1) * gap) / 2;
-    return group.map((node, i) => ({ node, ...nodeLabels(node), x: 4 + column * 232, y: start + i * gap }));
+    return group.map((node, i) => ({ node, ...nodeLabels(node, more), x: 4 + column * 232, y: start + i * gap }));
   });
   const byId = new Map(nodes.map((n) => [n.node.id, n]));
-  const { node: active, primary: activeLabel } = byId.get(selected) ?? nodes.find(({ node }) => node.kind === 'principal')!;
+  const { node: active, primary: activeLabel, rawTag: activeTag } = byId.get(selected) ?? nodes.find(({ node }) => node.kind === 'principal')!;
   const connected = connectedPaths(graph.edges, active.id);
   return (
     <div className="lp-blast-graph">
@@ -125,13 +125,13 @@ function BlastDiagram({ graph }: { graph: BlastGraphModel }) {
               <path key={edge.id} d={`M${x},${y} C${mid},${y} ${mid},${end} ${to.x},${end}`}
                 className={edgeClass(edge, from.node, to.node)} data-kind={edge.kind}
                 data-dimmed={!connected.links.has(edge.id)} data-conflict={edge.pair?.conflict}>
-                <title>{edge.label}</title>
+                <title>{more ? edge.label : `${from.primary} to ${to.primary}`}</title>
               </path>
             );
           })}
           {nodes.map(({ node, primary, rawTag, x, y }) => (
             <g role="button" className="blast-node" key={node.id} tabIndex={0} aria-label={`${primary} ${rawTag}`}
-              aria-description={`${node.label} · ${node.subtitle} · ${node.detail}`} aria-pressed={active.id === node.id}
+              aria-description={more ? `${node.label} · ${node.subtitle} · ${node.detail}` : undefined} aria-pressed={active.id === node.id}
               data-selected={active.id === node.id} data-dimmed={!connected.nodes.has(node.id)}
               data-tone={nodeTone(node)} onClick={() => setSelected(node.id)}
               onKeyDown={(e) => {
@@ -140,7 +140,7 @@ function BlastDiagram({ graph }: { graph: BlastGraphModel }) {
                   setSelected(node.id);
                 }
               }}>
-              <title>{node.label} · {node.detail}</title>
+              <title>{more ? `${node.label} · ${node.detail}` : `${primary} · ${rawTag}`}</title>
               <rect x={x} y={y} width={176} height={46} rx={8} />
               <circle cx={x + 12} cy={y + 23} r="3.5" />
               <text x={x + 94} y={y + (rawTag ? 20 : 28)} textAnchor="middle">{shorten(primary, 21)}</text>
@@ -150,7 +150,9 @@ function BlastDiagram({ graph }: { graph: BlastGraphModel }) {
         </svg>
       </div>
       <div className="lp-blast-detail" aria-live="polite">
-        <strong>{activeLabel}</strong>{activeLabel !== active.label && <> · <code>{active.label}</code></>} · <code>{active.detail}</code>{active.subtitle && ` · ${active.subtitle}`}
+        <strong>{activeLabel}</strong>
+        {more ? <>{activeLabel !== active.label && <> · <code>{active.label}</code></>} · <code>{active.detail}</code>{active.subtitle && ` · ${active.subtitle}`}</>
+          : activeTag && <> · {activeTag}</>}
         <div>{graph.simulation.plainSummary}</div>
       </div>
     </div>
@@ -186,10 +188,11 @@ function resetVault({ currentTarget }: PointerEvent<HTMLDivElement>) {
   currentTarget.style.removeProperty('--ry');
 }
 
-function GateZones({ standing, scoped, allowed, remaining }: {
+function GateZones({ standing, scoped, allowed, remaining, more }: {
   standing: BlastGraphModel;
   scoped: BlastGraphModel;
   allowed: boolean;
+  more: boolean;
   remaining: number | null;
 }) {
   const { beforeTargets, afterTargets } = standing.simulation;
@@ -199,17 +202,17 @@ function GateZones({ standing, scoped, allowed, remaining }: {
     const node = nodes.find((target) => target.label === label)!;
     const offline = allowed && !reachable.has(node.id);
     const read = allowed && !offline && node.detail === 'AWS IAM';
-    const status = !allowed ? 'EXPOSED' : offline ? 'SEALED' : read ? '1H READ' : 'SCOPED';
-    const tone = !allowed ? 'locked' : offline ? 'sealed' : 'scoped';
+    const status = !allowed ? 'WOULD EXPOSE' : offline ? 'SEALED' : read ? '1H READ' : 'SCOPED';
+    const tone = !allowed ? 'drifting' : offline ? 'sealed' : 'scoped';
     return { ...node, ...layout, read, status, tone };
   });
   const [selectedZone, setSelectedZone] = useState(zones[0].id);
   const selected = zones.find((zone) => zone.id === selectedZone)!;
   const cards = zones.map(({ id, label, plainLabel, tag, detail, status, tone, read }) => (
     <button key={id} type="button" role="button" className="lp-zone-card" aria-pressed={selectedZone === id}
-      aria-description={`${label} · ${detail}`} data-tone={tone} data-read={read} onClick={() => setSelectedZone(id)}>
+      aria-description={more ? `${label} · ${detail}` : detail} data-tone={tone} data-read={read} onClick={() => setSelectedZone(id)}>
       <strong>{plainLabel}</strong>
-      <code>{tag}</code>
+      {more && <code>{tag}</code>}
       <span className="lp-zone-status">{status}</span>
     </button>
   ));
@@ -245,15 +248,15 @@ function GateZones({ standing, scoped, allowed, remaining }: {
             <img className="lp-vault-img-dark" src="/media/gate-3d/aegis-gate-dark.webp" alt="" aria-hidden="true" width={176} height={176} />
             <img className="lp-vault-img-light" src="/media/gate-3d/aegis-gate-light.webp" alt="" aria-hidden="true" width={176} height={176} />
           </div>
-          <code className="lp-vault-status" data-tone={allowed ? 'scoped' : 'locked'}>
-            {standing.identityId} · {allowed ? afterTargets : beforeTargets} of {beforeTargets}
-            {allowed ? ` · ${formatExpiry(remaining ?? HOUR, true)}` : ' EXPOSED'}
+          <code className="lp-vault-status" data-tone={allowed ? 'scoped' : 'drifting'}>
+            {more && `${standing.identityId} · `}{allowed ? afterTargets : beforeTargets} of {beforeTargets}{!more && ' zones'}
+            {allowed ? ` · ${formatExpiry(remaining ?? HOUR)}` : more ? ' would expose' : ' · blocked'}
           </code>
         </div>
         <div className="lp-zone-bank">{cards.slice(4)}</div>
       </div>
       <div className="lp-zone-detail" aria-live="polite" aria-atomic="true">
-        <strong>{selected.plainLabel}</strong> · <code>{selected.label}</code> · {selected.detail} · <span data-tone={selected.tone}>{selected.status}</span>
+        <strong>{selected.plainLabel}</strong>{more && <> · <code>{selected.label}</code></>} · {selected.detail} · <span data-tone={selected.tone}>{selected.status}</span>
       </div>
     </div>
   );
@@ -275,9 +278,8 @@ function useRemaining(expiresAt: number | null) {
   return expiresAt === null ? null : remaining;
 }
 
-function formatExpiry(seconds: number, compact = false) {
-  const start = compact && seconds < HOUR ? 14 : 11;
-  return new Date(seconds * 1000).toISOString().slice(start, 19);
+function formatExpiry(seconds: number) {
+  return new Date(seconds * 1000).toISOString().slice(11, 19);
 }
 
 function Expiry({ remaining }: { remaining: number | null }) {
@@ -285,7 +287,7 @@ function Expiry({ remaining }: { remaining: number | null }) {
     <div className="lp-expiry">
       <svg width="48" height="48" viewBox="0 0 48 48" fill="none" strokeWidth="4" aria-hidden="true">
         <circle cx="24" cy="24" r="20" stroke="var(--track)" />
-        <circle cx="24" cy="24" r="20" stroke={remaining !== null ? 'var(--emerald)' : 'var(--crimson)'}
+        <circle cx="24" cy="24" r="20" stroke={remaining !== null ? 'var(--emerald)' : 'var(--amber)'}
           pathLength={HOUR} strokeDasharray={HOUR} strokeDashoffset={HOUR - (remaining ?? HOUR)} />
         <path d="M24 13v11l7 4" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -297,12 +299,13 @@ function Expiry({ remaining }: { remaining: number | null }) {
   );
 }
 
-function PolicyDrawer({ mode, onMode, detailLevel, scenario, setScenario, evaluation }: WorkbenchProps & {
+function PolicyDrawer({ mode, onMode, detailLevel, scenario, setScenario, evaluation, cedarAction }: WorkbenchProps & {
   scenario: Scenario;
   setScenario: (scenario: Scenario) => void;
   evaluation: EvaluationResult;
+  cedarAction: string;
 }) {
-  const { iam, request, cedarText } = scenario;
+  const { iam, cedarText } = scenario;
   const { tuple } = iam;
   const editingCedar = mode === 'cedar';
   const open = editingCedar || mode === 'iam';
@@ -326,7 +329,7 @@ function PolicyDrawer({ mode, onMode, detailLevel, scenario, setScenario, evalua
               <button role="tab" id="lp-iam" aria-controls="lp-document" aria-selected={!editingCedar} tabIndex={editingCedar ? -1 : 0} onClick={() => onMode('iam')}>AWS IAM JSON</button>
               <button role="tab" id="lp-cedar" aria-controls="lp-document" aria-selected={editingCedar} tabIndex={editingCedar ? 0 : -1} onClick={() => onMode('cedar')}>Cedar policy</button>
             </div>
-            <code>{editingCedar ? request.action : tuple.action}</code>
+            <code>{editingCedar ? cedarAction : tuple.action}</code>
           </div>
           <div role="tabpanel" id="lp-document" aria-labelledby={editingCedar ? 'lp-cedar' : 'lp-iam'}>
             <textarea className="lp-code-input" spellCheck={false} aria-label="Live policy document" data-testid="lp-policy-editor"
@@ -374,10 +377,13 @@ export function LandingWorkbench({ mode, onMode, detailLevel }: WorkbenchProps) 
 
   const { iam, cedarText, request } = scenario;
   const evaluation = useMemo(() => evaluateWorkbench(iam), [iam]);
-  const cedar = useMemo(() => evaluateCedar(cedarText, request), [cedarText, request]);
+  const wildcard = evaluation.winning && isWild(evaluation.winning.pattern) ? evaluation.winning.pattern : null;
+  const cedarAction = wildcard ?? iam.tuple.action;
+  const cedar = useMemo(() => evaluateCedar(cedarText, { ...request, action: cedarAction }), [cedarText, request, cedarAction]);
   const allowed = evaluation.verdict === 'ALLOW' && cedar.verdict === 'ALLOW';
-  const tone = allowed ? 'scoped' : 'locked';
   const rule = evaluation.guardrails[0] ?? cedar.guardrails[0];
+  const guardrail = evaluation.guardrails.map(g => g.rule).join(', ');
+  const cedarVerdict = cedar.matchedForbids.length ? 'FORBID matched' : cedar.verdict;
   const errors = [...evaluation.diagnostics.map((item) => item.message), ...cedar.errors];
   const fix = evaluation.synthesis;
   const approver = identities.identities.find((i) => i.principal_type === 'human' && i.email.split('@')[0] === iam.tuple.approverId);
@@ -394,12 +400,12 @@ export function LandingWorkbench({ mode, onMode, detailLevel }: WorkbenchProps) 
         {!blast ? <>
           <label className="lp-inline-field"><span>Scenario</span>
             <select className="lp-select" data-testid="lp-scenario-select" value={scenario.id} onChange={(e) => setScenario(loadScenario(e.target.value))}>
-              {scenarios.map((s) => <option value={s.id} key={s.id}>{s.label}</option>)}
+              {scenarios.map((s) => <option value={s.id} key={s.id}>{s.label}{more && s.id === 'wildcard' && ' *:*'}</option>)}
             </select>
           </label>
-          <code className="lp-pill lp-verdict" data-tone={tone} aria-live="polite">
-            {allowed ? '1H READ · ALLOW' : more ? `BLOCKED · ${rule?.rule ?? 'POLICY'}` : 'BLOCKED · Safety check'}
-          </code>
+          <span className="lp-pill lp-verdict" data-tone={allowed ? 'scoped' : 'protected'} aria-live="polite">
+            {allowed ? '1H READ · ALLOW' : more ? `PROTECTED · Blocked by ${rule?.rule ?? 'POLICY'}` : 'PROTECTED · Blocked before grant'}
+          </span>
         </> : <>
           <label className="lp-inline-field">Principal
             <select className="lp-select" data-testid="lp-blast-principal" value={principal} onChange={(e) => setPrincipal(e.target.value)}>
@@ -408,7 +414,7 @@ export function LandingWorkbench({ mode, onMode, detailLevel }: WorkbenchProps) 
           </label>
           <div role="group" aria-label="Access simulation" className="lp-seg">
             <button aria-pressed={!simulate1h} onClick={() => setSimulation(false)}>Current standing</button>
-            <button aria-pressed={simulate1h} data-testid="lp-blast-sim-toggle" onClick={() => setSimulation(true)}>Simulate 1h JIT</button>
+            <button aria-pressed={simulate1h} data-testid="lp-blast-sim-toggle" onClick={() => setSimulation(true)}>{more ? 'Simulate 1h JIT' : 'Simulate 1h read'}</button>
           </div>
           <div role="group" aria-label="Path depth" className="lp-seg">
             <button aria-pressed={hopDepth === 1} data-testid="lp-blast-hop-1" onClick={() => setHops(1)}>1-Hop</button>
@@ -423,35 +429,51 @@ export function LandingWorkbench({ mode, onMode, detailLevel }: WorkbenchProps) 
             <div>Estimated risk score<strong>{simulate1h ? riskAfter : riskBefore}</strong></div>
             <div>Wildcards removed<strong>{simulate1h ? wildcardRemoved : 0}</strong></div>
           </div>
-          <BlastDiagram graph={graph} />
+          <BlastDiagram graph={graph} more={more} />
         </> : <>
           <div className="lp-gate-grid">
-            <GateZones standing={standing} scoped={scoped} allowed={allowed} remaining={remaining} />
+            <GateZones standing={standing} scoped={scoped} allowed={allowed} remaining={remaining} more={more} />
             <div className="lp-decision">
               <div className="lp-exposure">
                 <div>
                   <h3>{allowed ? 'Read-only access prepared' : 'Administrator access blocked'}</h3>
                   <p>{allowed
-                    ? <>4 broad AWS zones sealed · Risk {gate.riskAfter} / 100 · Human approval pending</>
-                    : <>AI agent requested full company access · Risk {gate.riskBefore} / 100</>}</p>
+                    ? <>{gate.beforeTargets - gate.afterTargets} broad AWS zones sealed · <span className="lp-nowrap">Risk {gate.riskAfter} / 100</span> · Human approval pending</>
+                    : <>AI agent requested full company access · <span className="lp-nowrap">Risk {gate.riskBefore} / 100</span></>}</p>
                 </div>
-                <strong data-tone={tone}>{allowed ? gate.afterTargets : gate.beforeTargets} of {gate.beforeTargets}</strong>
+                <div className="lp-exposure-count">
+                  <strong data-tone={allowed ? 'scoped' : 'drifting'}>{allowed ? gate.afterTargets : gate.beforeTargets} of {gate.beforeTargets}</strong>
+                  <span className="lp-exposure-unit">{allowed ? 'zones scoped for 1-hour read' : 'zones this request would reach'}</span>
+                </div>
               </div>
               <div className="lp-review">
                 <h3>Human peer approval</h3>
                 <div className="lp-approver">
                   <IconHuman size={18} />
-                  <span>{approver ? `${approver.display_name} · ${approver.title}` : iam.tuple.approverId}</span>
-                  <span className="lp-pill" data-tone={allowed ? 'drifting' : 'locked'}>{allowed ? 'PENDING' : 'BLOCKED'}</span>
+                  <span>{approver?.display_name ?? 'Requester'} · {allowed ? approver?.title ?? 'Peer review' :
+                    wildcard ? 'Not approvable (wildcard blocked)' : 'Not approvable (blocked by safety check)'}</span>
+                  <span className="lp-pill" data-tone={allowed ? 'drifting' : 'neutral'}>{allowed ? 'PENDING' : 'NOT APPROVABLE'}</span>
                 </div>
                 <div className="lp-dual" aria-live="polite">
-                  <div>{more ? 'AWS IAM engine' : 'Cloud permission check'}<strong data-testid="lp-iam-verdict" data-tone={evaluation.verdict === 'ALLOW' ? 'scoped' : 'locked'}>{evaluation.verdict}</strong></div>
-                  <div>{more ? 'Cedar policy engine' : 'Policy boundary check'}<strong data-testid="lp-cedar-verdict" data-tone={cedar.verdict === 'ALLOW' ? 'scoped' : 'locked'}>{cedar.verdict}</strong></div>
+                  {more && <div>AWS IAM baseline<strong data-tone={evaluation.awsVerdict !== 'ALLOW' ? 'locked' : allowed ? 'scoped' : 'drifting'}>{evaluation.awsVerdict}</strong></div>}
+                  <div>
+                    {more ? (guardrail ? `Guardrail (${guardrail})` : 'Guardrail') : 'Cloud request'}
+                    <strong data-testid="lp-iam-verdict" data-tone={!more ? 'protected' : evaluation.verdict === 'ALLOW' ? 'scoped' : 'locked'}>
+                      {more ? evaluation.verdict : allowed ? 'Allowed (1h read)' : 'Blocked before grant'}
+                    </strong>
+                  </div>
+                  <div>
+                    {more ? 'Cedar policy' : 'Policy rule check'}
+                    <strong data-testid="lp-cedar-verdict" data-tone={!more ? 'protected' : cedar.verdict === 'ALLOW' ? 'scoped' : 'locked'}>
+                      {more ? cedarVerdict : allowed ? 'Approved by rule' : wildcard ? 'Wildcard blocked' : 'Rule blocked'}
+                    </strong>
+                  </div>
                 </div>
                 <div className="lp-provenance">
                   <IconShield />
-                  <span>{rule ? <>{more && <><code data-tone="locked">{rule.rule}</code> </>}{rule.title}</>
+                  <span>{rule ? <>{more && <><code>{rule.rule}</code> </>}Rule enforced: {!more && wildcard ? 'wildcard grants blocked' : rule.title.toLowerCase()}</>
                     : allowed ? `All six ${more ? 'guardrails' : 'safety checks'} pass. Ready for human approval.`
+                    : !more ? 'Rule enforced: this request did not pass the safety checks.'
                     : evaluation.verdict !== 'ALLOW' ? evaluation.headline : cedar.plainSummary}</span>
                 </div>
                 {!!errors.length && <div role="alert" data-tone="locked">{errors.join(' ')}</div>}
@@ -460,11 +482,11 @@ export function LandingWorkbench({ mode, onMode, detailLevel }: WorkbenchProps) 
                 <Expiry remaining={remaining} />
                 {fix && !allowed
                   ? <button type="button" className="lp-btn lp-btn-primary" data-testid="lp-apply-fix" onClick={() => setScenario(applyScope(scenario, fix))}>Apply 1-hour read-only grant</button>
-                  : <button type="button" className="lp-btn" data-testid="lp-reset-wildcard" onClick={() => setScenario(loadScenario('wildcard'))}>Restore *:* wildcard test</button>}
+                  : <button type="button" className="lp-btn" data-testid="lp-reset-wildcard" onClick={() => setScenario(loadScenario('wildcard'))}>{more ? 'Restore *:* wildcard test' : 'Restore full-admin request'}</button>}
               </div>
             </div>
           </div>
-          <PolicyDrawer mode={mode} onMode={onMode} detailLevel={detailLevel} scenario={scenario} setScenario={setScenario} evaluation={evaluation} />
+          <PolicyDrawer mode={mode} onMode={onMode} detailLevel={detailLevel} scenario={scenario} setScenario={setScenario} evaluation={evaluation} cedarAction={cedarAction} />
         </>}
       </div>
     </div>

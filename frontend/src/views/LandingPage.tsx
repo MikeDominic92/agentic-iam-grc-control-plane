@@ -18,9 +18,12 @@ const ledger = [
 ];
 
 const steps = [
-  ['Evaluate every access rule', 'Check AWS IAM boundaries, cloud guardrails, Cedar policies, and separation-of-duties rules on every edit before a grant enters the queue.'],
-  ['Scope privileges and bound time', 'Replace wildcard permissions with concrete read actions, require independent teammate approval, and auto-expire grants within four hours.'],
-  ['Seal tamper-evident proof', 'Append a SHA-256 receipt linked to the prior hash and package signed audit bundles mapped across six compliance frameworks.'],
+  ['Evaluate every access rule', 'Check cloud permissions and safety rules before a teammate reviews the request.',
+    'Check AWS IAM boundaries, cloud guardrails, Cedar policies, and separation-of-duties rules on every edit before a grant enters the queue.'],
+  ['Scope privileges and bound time', 'Allow only the actions needed for the task. A teammate must approve access, which ends within four hours.',
+    'Replace wildcard permissions with concrete read actions, require independent teammate approval, and auto-expire grants within four hours.'],
+  ['Seal tamper-evident proof', 'Link each receipt to the previous one. An auditor can check the signed record offline.',
+    'Append a SHA-256 receipt linked to the prior hash and package signed audit bundles mapped across six compliance frameworks.'],
 ];
 
 type PageProps = { theme: Theme; onTheme: () => void };
@@ -37,7 +40,7 @@ function Header({ theme, onTheme }: PageProps) {
     <header className="lp-nav" data-scrolled={scrolled}>
       <div className="lp-container lp-nav-inner">
         <a className="lp-brand" href="/" onClick={followRoute}>
-          <VaultEmblem /><span className="lp-wordmark">Aegis</span>
+          <VaultEmblem /><span className="lp-wordmark">AegisJIT</span>
         </a>
         <nav className="lp-nav-links" aria-label="Landing sections">
           <a href="#workbench">Access gate</a>
@@ -78,17 +81,17 @@ function ProofLedger() {
   );
 }
 
-function RequestSequence() {
+function RequestSequence({ more }: { more: boolean }) {
   return (
     <section className="lp-band lp-sequence">
       <div className="lp-container">
-        <h2>How every access request moves through Aegis.</h2>
+        <h2>How every access request moves through AegisJIT.</h2>
         <ol className="lp-steps">
-          {steps.map(([title, copy], i) => (
+          {steps.map(([title, summary, copy], i) => (
             <li key={title}>
               <span aria-hidden="true">{i + 1}</span>
               <h3>{title}</h3>
-              <p>{copy}</p>
+              <p>{more ? copy : summary}</p>
             </li>
           ))}
         </ol>
@@ -97,7 +100,7 @@ function RequestSequence() {
   );
 }
 
-function Presets() {
+function Presets({ more }: { more: boolean }) {
   return (
     <section className="lp-band lp-presets" id="presets">
       <div className="lp-container">
@@ -107,7 +110,7 @@ function Presets() {
           {PROFILES.map((profile) => (
             <a key={profile.id} href={`/console?profile=${profile.id}`} onClick={followRoute} className="lp-preset-cell" data-testid={`lp-preset-${profile.id}`}>
               <h3>{profile.label}<IconArrow className="lp-preset-arrow" /></h3>
-              <span>{profile.headline}</span>
+              <span>{!more && profile.id === 'default' ? 'Each grant has a time limit, a named approver and a signed receipt.' : profile.headline}</span>
               <strong>{profile.emphasis_frameworks.join(', ')}</strong>
             </a>
           ))}
@@ -131,7 +134,7 @@ export function LandingPage({ theme, onTheme, detailLevel, onDetailLevel }: Page
                 <span>{detailLevel === 'more' ? 'Zero-standing-privilege IAM control plane' : 'Temporary access safety gate'}</span>
               </div>
               <h1 className="lp-h1">Stop employees and AI bots from getting full admin keys.</h1>
-              <p className="lp-hero-sub">Grant 1-hour teammate-approved access with tamper-evident SHA-256 audit receipts.</p>
+              <p className="lp-hero-sub">Grant 1-hour teammate-approved access with tamper-evident{detailLevel === 'more' && ' SHA-256'} audit receipts.</p>
               <div className="lp-hero-bar">
                 <div className="lp-hero-cta">
                   <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-hero-cta">Open live console<IconArrow /></a>
@@ -151,18 +154,19 @@ export function LandingPage({ theme, onTheme, detailLevel, onDetailLevel }: Page
               </div>
             </div>
             <LandingWorkbench mode={mode} onMode={setMode} detailLevel={detailLevel} />
+            <p className="lp-hero-attribution" data-testid="lp-hero-attribution">Built by Michael Hoang · deterministic demo data</p>
           </div>
         </section>
         <ElevatorPitchPlayer />
         <ProofLedger />
         <LandingChapters detailLevel={detailLevel} />
-        <RequestSequence />
-        <Presets />
+        <RequestSequence more={detailLevel === 'more'} />
+        <Presets more={detailLevel === 'more'} />
         <section className="lp-closing">
           <div className="lp-container">
             <h2>Inspect the full control plane in your browser.</h2>
             <p>Runs locally in your browser with zero accounts, zero API keys, and zero external requests.</p>
-            <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-closing-cta">Open Aegis console</a>
+            <a href="/console" onClick={followRoute} className="lp-btn lp-btn-primary lp-btn-lg" data-testid="lp-closing-cta">Open AegisJIT console</a>
           </div>
         </section>
       </main>
@@ -171,7 +175,7 @@ export function LandingPage({ theme, onTheme, detailLevel, onDetailLevel }: Page
           <div className="lp-footer-brand">
             <div className="lp-footer-lockup">
               <VaultEmblem size={24} />
-              <span className="lp-wordmark">Aegis</span>
+              <span className="lp-wordmark">AegisJIT</span>
             </div>
             <p className="lp-footer-credit">
               Built by{' '}

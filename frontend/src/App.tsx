@@ -32,7 +32,7 @@ const PLACEHOLDER: Record<ViewId, string> = {
   crosswalk: 'Filter controls, frameworks...',
   architecture: 'Filter...',
 };
-const FOOTER = 'Runs locally in your browser. Synthetic seed 20261207. State persists in this browser profile until reset or evicted. Full FastAPI and PostgreSQL 16 stack in repo.';
+const FOOTER = 'Built by Michael Hoang · deterministic demo data · Runs locally in your browser. Synthetic seed 20261207. State persists in this browser profile until reset or evicted. Full FastAPI and PostgreSQL 16 stack in repo.';
 
 const seedWorkbenchState = (): Workbench => ({ iam: seedWorkbench(), okta: { directory: SEED_OKTA, pairs: SEED_PAIRS }, savedAt: 0 });
 
@@ -353,8 +353,10 @@ function ControlPlaneApp({ theme, onTheme, detailLevel, onDetailLevel }: DetailT
     const r = await api.verifyReceipts();
     setReceipts(r);
     setVerifiedAt(r.verified_at);
-    setStatus(`Recomputed ${r.count} receipts from the 64-zero genesis: ${r.valid ? 'VERIFIED' : 'BROKEN'}. Head ${r.head_hash.slice(0, 16)}.`);
-  }, []);
+    setStatus(detailLevel === 'more'
+      ? `Recomputed ${r.count} receipts from the 64-zero genesis: ${r.valid ? 'VERIFIED' : 'BROKEN'}. Head ${r.head_hash.slice(0, 16)}.`
+      : r.valid ? `Verified all ${r.count} receipts.` : 'Receipt verification failed.');
+  }, [detailLevel]);
 
   const exportZip = useCallback(async (): Promise<EvidenceBundle | null> => {
     setZipBusy(true);
@@ -414,7 +416,7 @@ function ControlPlaneApp({ theme, onTheme, detailLevel, onDetailLevel }: DetailT
       });
       setZip(bundle);
       downloadBytes(bundle.filename, bundle.bytes);
-      setStatus(`Signed ZIP exported (${bundle.alg}). SHA-256 ${bundle.zipSha256.slice(0, 16)}.`);
+      setStatus(detailLevel === 'more' ? `Signed ZIP exported (${bundle.alg}). SHA-256 ${bundle.zipSha256.slice(0, 16)}.` : 'Signed ZIP exported.');
       return bundle;
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Export failed.';
@@ -424,7 +426,7 @@ function ControlPlaneApp({ theme, onTheme, detailLevel, onDetailLevel }: DetailT
     } finally {
       setZipBusy(false);
     }
-  }, [crosswalk, workbench]);
+  }, [crosswalk, workbench, detailLevel]);
 
   const blockWildcard = useCallback(() => {
     updateIam((w) => ({
@@ -434,7 +436,7 @@ function ControlPlaneApp({ theme, onTheme, detailLevel, onDetailLevel }: DetailT
     }));
     goTo('evaluator');
     setInspector({ kind: 'evaluation' });
-    setStatus('Loaded *:* into the provisioning agent identity policy. Verdict EXPLICIT_DENY by SOD-001; a 1 hour scoped grant was synthesized.');
+    setStatus('Blocked full admin access. A narrower one-hour request is ready for review.');
   }, [updateIam, goTo]);
 
   const onReset = useCallback(async () => {
@@ -567,9 +569,6 @@ function ControlPlaneApp({ theme, onTheme, detailLevel, onDetailLevel }: DetailT
             filterPlaceholder={PLACEHOLDER[view]}
             onMenu={() => setNavOpen(true)}
             onBlockWildcard={blockWildcard}
-            onVerify={() => void verifyChain()}
-            onExportZip={() => void exportZip()}
-            zipBusy={zipBusy}
             theme={theme}
             onTheme={onTheme}
             utility={{
@@ -589,7 +588,7 @@ function ControlPlaneApp({ theme, onTheme, detailLevel, onDetailLevel }: DetailT
           />
 
           <main className="canvas" id="main" data-ready={ready ? 'true' : 'false'}>
-            {view === 'entitlements' && <AccessRiskLedger />}
+            {view === 'entitlements' && <AccessRiskLedger onBlockWildcard={blockWildcard} />}
             {view === 'jit' && <JitDesk />}
             {view === 'evaluator' && <Evaluator />}
             {view === 'connectors' && <ConnectorDrift />}

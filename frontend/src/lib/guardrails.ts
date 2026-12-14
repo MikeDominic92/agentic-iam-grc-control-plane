@@ -92,7 +92,7 @@ export function proofFor(rule: RuleId, ids: IdentitiesResponse | null, cw: Cross
   if (blocked.length) {
     const r = blocked[0];
     parts.push(plain
-      ? `Aegis blocked a ${r.requested_hours}-hour request from ${r.requester_name} before human review`
+      ? `AegisJIT blocked a ${r.requested_hours}-hour request from ${r.requester_name} before human review`
       : `${r.id}: ${r.requester_name} asked for ${r.scope} for ${r.requested_hours}h and was refused before any human saw it`);
   }
   if (rule === 'SOD-001' && s.wildcard_grants > 0) parts.push(plain

@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 const chapters = [
   {
     start: 0, time: '0:00', label: 'Blast-radius map',
-    cue: 'Aegis replaces standing admin keys with one-hour access and live blast-radius maps.',
+    cue: 'AegisJIT replaces standing admin keys with one-hour access and live blast-radius maps.',
   },
   {
-    start: 6.4, time: '0:06', label: 'IAM & Cedar deny',
-    cue: 'When an AI agent asks for wildcard admin rights, AWS IAM and Cedar block it.',
+    start: 6.4, time: '0:06', label: 'Guardrail & Cedar deny',
+    cue: 'When an AI agent asks for wildcard admin rights, the AegisJIT guardrail and Cedar block it.',
   },
   {
     start: 12.92, time: '0:13', label: '1-hour scoped grant',
@@ -61,7 +61,7 @@ export function ElevatorPitchPlayer() {
   return (
     <section id="pitch" className="lp-band lp-pitch" aria-labelledby="pitch-heading">
       <div className="lp-container">
-        <h2 id="pitch-heading">Watch Aegis block an admin wildcard in thirty seconds.</h2>
+        <h2 id="pitch-heading">Watch AegisJIT block an admin wildcard in thirty seconds.</h2>
         <p>Narrated walkthrough of an AI agent admin request, automatic 1-hour scoping, teammate approval, and signed audit proof.</p>
         <div className="lp-video-frame">
           <video ref={videoRef} controls playsInline preload="metadata" poster="/media/aegisjit-elevator-30s-poster.webp"

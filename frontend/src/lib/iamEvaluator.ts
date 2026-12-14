@@ -511,7 +511,7 @@ export const RULE_TITLE: Record<RuleId, string> = {
   'SOD-006': 'Evidence older than 90 days cannot back a grant',
 };
 
-const WILDCARD_ACTION = /^(\*|\*:\*|action:\*|[a-z0-9-]+:\*)$/i;
+export const isWild = (action: string) => /^(\*|\*:\*|[a-z0-9-]+:\*)$/i.test(action.trim());
 const RAW_WILDCARD = /(\bAction\s*:\s*\*)|("(?:Not)?Action"\s*:\s*\[?\s*"(?:\*|\*:\*|Action:\*|iam:\*|s3:\*|admin:\*)")|(\*:\*)/i;
 const ESCALATION_PAIR: [string, string] = ['iam:PassRole', 'lambda:CreateFunction'];
 export const TOXIC_ACTION_PAIRS: Array<[string, string]> = [
@@ -533,7 +533,7 @@ function wildcardProvenance(policies: ParsedPolicy[]): Provenance | null {
     if (!GRANTING_LAYERS.includes(p.layer)) continue;
     for (const st of p.statements) {
       if (st.effect !== 'Allow') continue;
-      const w = st.action?.find((a) => WILDCARD_ACTION.test(a.trim()));
+      const w = st.action?.find(isWild);
       if (w) return { layer: p.layer, policy: LAYER_FILE[p.layer], sid: st.sid, index: st.index, field: 'Action', pattern: w };
       if (st.notAction) return { layer: p.layer, policy: LAYER_FILE[p.layer], sid: st.sid, index: st.index, field: 'NotAction', pattern: `NotAction [${st.notAction.join(', ')}]` };
     }
@@ -856,7 +856,7 @@ export function evaluateWorkbench(wb: IamWorkbench): EvaluationResult {
         : `${LAYER_LABEL[wildcard.layer]} statement ${wildcard.sid} grants ${wildcard.pattern}, a wildcard that is never eligible for standing or JIT access.`,
       provenance: wildcard,
     });
-  } else if (action && WILDCARD_ACTION.test(action)) {
+  } else if (action && isWild(action)) {
     guardrails.push({ rule: 'SOD-001', title: RULE_TITLE['SOD-001'], detail: `The requested action ${action} is itself a wildcard.`, provenance: null });
   } else {
     const identity = byLayer('identity');
